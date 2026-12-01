@@ -1102,6 +1102,7 @@ function quellenSchalten(an){
   S.quellenAn = !!an;
   syncEinstMenu();
   if(!S.quellenAn && S.mode === 'quellen'){ S.pflege = null; pfEntwurf = null; setMode('hierarchie'); }
+  else renderMessages();                 // Abgleich und Typen gelten nur mit Quelltabellen
   writeStore(); einstellungenMerken();
   toast(S.quellenAn ? 'Quelltabellen eingeschaltet' : 'Quelltabellen ausgeschaltet');
 }

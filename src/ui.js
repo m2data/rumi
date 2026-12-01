@@ -564,9 +564,9 @@ function renderDetails(){
 const expandedMsgGroups = new Set();        // aufgeklappte Hinweisgruppen (nur diese Sitzung)
 
 function renderMessages(){
-  // Zu den Geschäftsobjekten die Infos der letzten Übernahme, solange es das Objekt gibt
+  // Zu den Geschäftsobjekten die Infos der letzten Übernahme, solange sie noch zutreffen
   const list = S.mode === 'quellen' ? aktModell().messages
-    : aktModell().messages.concat(S.uebernahmeMeldungen.filter(m => S.model.objects[m.obj]), typAbweichungen(), abgleichMeldungen());
+    : aktModell().messages.concat(uebernahmeMeldungenGueltig(), typAbweichungen(), abgleichMeldungen());
   const bad = list.filter(m => m.level !== 'info').length;
   const badge = $('msgBadge');
   badge.textContent = list.length;
@@ -1741,6 +1741,7 @@ function loadQuellen(text, name){
   // davor geschrieben entstünden zwei Verlaufsschritte statt einem
   if(S.mode === 'quellen') setMode('quellen');
   else if(u.geaendert || loeschen){ renderMessages(); syncLayoutMenu(); ansichtNeu({autoFit:false}); }
+  else renderMessages();                 // der Abgleich hängt auch an den Tabellen allein
   writeStore();
   const n = Object.keys(S.quellModell.objects).length;
   const bad = S.quellModell.messages.filter(m => m.level !== 'info').length;
@@ -1804,6 +1805,7 @@ function loadQuellDelta(text){
   const u = goAusQuellenUebernehmen();
   if(S.mode === 'quellen') setMode('quellen');
   else if(u.geaendert){ renderMessages(); syncLayoutMenu(); ansichtNeu({autoFit:false}); }
+  else renderMessages();                 // der Abgleich hängt auch an den Tabellen allein
   writeStore();
   toast(`Delta Quelltabellen: ${m.added} neu, ${m.merged} zusammengeführt · ` + uebernahmeText(u));
 }

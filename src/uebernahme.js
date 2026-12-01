@@ -256,6 +256,14 @@ function herkunftLoesen(namen){
   return true;
 }
 
+/* Die Infos der letzten Übernahme, soweit sie noch zutreffen: das Objekt gibt
+   es, und eine Tabelle ist ihm weiter nur als Beziehungsziel zugeordnet. */
+function uebernahmeMeldungenGueltig(){
+  if(!S.quellenAn || !S.quellModell || !S.model) return [];
+  const ausZiel = new Set(zuordnungFortschreiben(S.quellModell.objects).neu.map(z => z.tabelle || z.name));
+  return S.uebernahmeMeldungen.filter(m => S.model.objects[m.obj] && ausZiel.has(m.obj));
+}
+
 /* Prüfung über beide Modelle: hat ein Attribut des Geschäftsobjekts Quellen,
    deren Spalten einen anderen Typ tragen als es selbst oder als einander?
    Es gilt der Typ am Attribut — gemeldet wird, damit es jemand entscheidet. */

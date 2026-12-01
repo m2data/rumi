@@ -723,8 +723,9 @@ console.log('== Delta Quelltabellen ergänzt und aktualisiert ==');
   t('eine Datei ohne SourceTables wird benannt', /Quelltabellen/.test($('toast').textContent), $('toast').textContent);
   t('… und der Stand bleibt', S.quellText === nachUndo);
 
-  const hinweis = ()=>{ api.setMode('komplett'); api.renderMessages();
-    return /Kasse\.Beleg: Quelltabelle ohne Geschäftsobjekt/.test($('msgList').innerHTML); };
+  // Die Prüfung frischt das Laden selbst auf — hier wird nicht nachgerendert
+  api.setMode('komplett');
+  const hinweis = ()=> /Kasse\.Beleg: Quelltabelle ohne Geschäftsobjekt/.test($('msgList').innerHTML);
   await fuettern('quellDeltaInput', 'beleg.yaml', 'SourceTables:\n  Kasse:\n    Beleg:\n      desc: Ein Kassenbeleg.\n');
   t('Delta: eine neue Tabelle ohne business_object wird nicht übernommen', !!S.quellModell.objects['Kasse.Beleg'] && !S.model.objects.Beleg);
   t('… sondern als Hinweis gemeldet', hinweis(), $('msgList').textContent.slice(0, 400));
@@ -791,6 +792,54 @@ console.log('== Abgleich: die Prüfung meldet, was nicht zusammenpasst ==');
     && !/Quelltabelle fehlt|Quellspalte fehlt|Quellbeziehung fehlt/.test(p), p);
   S.quellenAn = false;
   t('ohne Quelltabellen meldet der Abgleich nichts', !ABGLEICH.test(pruefung()), pruefung());
+}
+
+console.log('== Die Prüfung vergisst behobene Befunde ==');
+{
+  // Ohne nachzurendern: Laden, Delta und Umschalten frischen die Prüfung selbst auf,
+  // auch wenn die Übernahme an den Geschäftsobjekten nichts ändert
+  const liste = ()=> $('msgList').textContent;
+  const zahl = ()=> Number($('msgBadge').textContent);
+  const qt = ohneSpalte => ['SourceTables:', '  HRCM:', '    PA001:', '      business_object: Person', '      attributes:',
+    '      - name: PERNR', '        primary_key: true', ...(ohneSpalte ? [] : ['      - name: Name']), ''].join('\n');
+  await api.loadYaml('BusinessObjects:\n  Person:\n    Domain: HR\n', 'hr.yaml');
+  S.quellenAn = true;
+  api.setMode('komplett');
+  api.loadQuellen(qt(), 'hr_quellen.yaml');
+  const go = S.yamlText;
+  // Beim Projektladen läuft keine Übernahme: die Herkunft zeigt auf eine fehlende Spalte
+  const ohneSpalte = async ()=>{
+    await api.projektLaden([{name:'hr.yaml', text: async ()=> go}, {name:'hr_quellen.yaml', text: async ()=> qt(true)}], 'hr');
+    api.setMode('komplett');
+  };
+  await ohneSpalte();
+  t('Ausgangslage: die Spalte fehlt', /Quellspalte fehlt/.test(liste()), liste());
+  api.loadQuellen(qt(), 'hr_quellen.yaml');
+  t('Laden ändert an den Geschäftsobjekten nichts', S.yamlText === go);
+  t('… und die behobene Meldung ist weg', !/Quellspalte fehlt/.test(liste()), liste());
+  await ohneSpalte();
+  t('wieder ohne Spalte: die Meldung kommt', /Quellspalte fehlt/.test(liste()), liste());
+  await fuettern('quellDeltaInput', 'name.yaml', qt());
+  t('Delta ändert an den Geschäftsobjekten nichts', S.yamlText === go);
+  t('… und behebt die Meldung', !/Quellspalte fehlt/.test(liste()), liste());
+
+  await ohneSpalte();
+  const mit = zahl();
+  klick('optQuellen');
+  t('Quelltabellen aus: der Abgleich verschwindet sofort', !S.quellenAn && !/Quellspalte fehlt/.test(liste()) && zahl() < mit, liste());
+  klick('optQuellen');
+  t('… und kommt mit dem Einschalten zurück', S.quellenAn && /Quellspalte fehlt/.test(liste()) && zahl() === mit, liste());
+
+  // Die Info zur Übernahme gilt, solange die Tabelle nur als Beziehungsziel zugeordnet ist
+  await api.loadYaml('BusinessObjects:\n  Kunde:\n    Domain: D\n', 'k.yaml');
+  const tab = bo => ['SourceTables:', '  S:', '    T:', '      business_object: Kunde', '      relationships:', '      - to: S.L',
+    '    L:', ...(bo ? ['      business_object: L'] : []), '      Domain: D', ''].join('\n');
+  api.loadQuellen(tab(false), 'kl.yaml');
+  t('Ausgangslage: L aus dem Beziehungsziel angelegt', !!S.model.objects.L && /L: aus Beziehungsziel angelegt/.test(liste()), liste());
+  const vorL = S.yamlText;
+  await fuettern('quellDeltaInput', 'l.yaml', tab(true));
+  t('Delta mit business_object an L ändert die Objekte nicht', S.yamlText === vorL, S.yamlText);
+  t('… und die Info ist weg', !/aus Beziehungsziel angelegt/.test(liste()), liste());
 }
 
 finish();
