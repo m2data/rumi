@@ -622,7 +622,7 @@ button.mlink:hover, button.mgi-obj:hover{color:var(--obj);text-decoration-color:
         <button data-act="loadUebersicht">Hierarchiebeschreibung (YAML) …</button>
         <button data-act="loadLayout">Positionsinformationen (JSON) …</button>
         <button class="nur-quellen" data-act="openQuellen">Quelltabellen (YAML) …</button>
-        <button class="nur-quellen" data-act="openQuellDelta" title="Quelltabellen ergänzen; gleichnamige werden zusammengeführt, nichts wird gelöscht">Delta Quelltabellen (YAML) …</button>
+        <button class="nur-quellen" data-act="openQuellDelta" title="Quelltabellen ergänzen; gleichnamige werden zusammengeführt, ihre Spalten mit denen des Deltas abgeglichen; Tabellen werden nie gelöscht">Delta Quelltabellen (YAML) …</button>
         <button class="nur-quellen" data-act="loadQuellDiagramme">Quelltabellen-Diagramme (YAML) …</button>
         <div class="head">SPEICHERN</div>
         <button class="withkey" data-act="saveHtml"
@@ -10013,7 +10013,10 @@ const FELD_SCHREIBWEISEN = [['Domain','domain'], ['desc','beschreibung','descrip
   ['business_keys','BusinessKeys'], ['source_systems','sources'], LEADING_KEYS, QT_SYSTEM, QT_GO];
 const feldGruppe = k => (FELD_SCHREIBWEISEN.find(g => g.includes(k)) || [k])[0];
 
-function mergeObjectBlocks(baseLines, deltaLines){
+/* abgleich: Felder, deren Liste nicht vereinigt, sondern mit dem Delta
+   abgeglichen wird — Einträge nur der Basis entfallen. Hat das Delta dort
+   keine Einträge, bleibt die Liste der Basis. Gilt nur auf dieser Ebene. */
+function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
   const B = splitObjectFields(baseLines), D = splitObjectFields(deltaLines);
   if(B.fieldCol == null) return deltaLines.slice();
   if(D.fieldCol == null) return baseLines.slice();
@@ -10029,6 +10032,8 @@ function mergeObjectBlocks(baseLines, deltaLines){
     // geschrieben wird unter dem Namen der Basis
     if(df.key !== bf.key) df = {key: bf.key, lines: [df.lines[0].replace(df.key, bf.key), ...df.lines.slice(1)]};
     const bl = splitListItems(bf), dl = splitListItems(df);
+    const abgleichen = abgleich.has(g);
+    if(abgleichen && !dl.items.length){ out.push(...bf.lines); return; }        // Delta ohne Einträge: Basis bleibt
     // Abbildung gegen Abbildung (relationships in Form D): Einträge vereinigen
     // wie die Felder eines Objekts, statt die Abbildung der Basis zu verwerfen
     // (nur bei leerer Kopfzeile — „desc: |" mit „Hinweis: …" darunter ist Text)
@@ -10044,7 +10049,7 @@ function mergeObjectBlocks(baseLines, deltaLines){
       const k = listItemKey(bi);
       const di = dRest.get(k);
       if(di){ out.push(...shiftLines(di.lines, dShift)); dRest.delete(k); }     // Delta ist die neuere Fassung
-      else out.push(...bi.lines);
+      else if(!abgleichen) out.push(...bi.lines);                               // beim Abgleich entfällt er
     });
     dRest.forEach(di => out.push(...shiftLines(di.lines, dShift)));             // was das Delta zusätzlich hat
   });
@@ -10197,8 +10202,10 @@ function waisenLoeschen(namen){
 
 /* Delta Quelltabellen: wie das Delta der Geschäftsobjekte, nur zwei Ebenen
    tief. Neue Tabellen kommen in den Abschnitt ihres Systems (fehlt er, wird
-   er angelegt), gleichnamige werden zum Superset verschmolzen. Gelöscht wird
-   nichts. */
+   er angelegt), gleichnamige werden zum Superset verschmolzen. Nur die
+   Spalten (attributes) werden abgeglichen: nennt das Delta welche, entfallen
+   die, die nur im Bestand stehen; nennt es keine, bleiben sie. Tabellen
+   werden nie gelöscht. */
 function mergeQuellText(baseText, deltaText){
   const B = splitQuellTabellen(baseText), D = splitQuellTabellen(deltaText);
   if(!B || !D) return null;
@@ -10208,7 +10215,7 @@ function mergeQuellText(baseText, deltaText){
     const da = B.blocks.find(b => b.name === d.name);
     if(da){
       merged++;
-      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)));
+      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)), new Set(['attributes']));
     } else {
       added++;
       B.einhaengen({name: d.name, lines: d.lines}, d.name.slice(0, d.name.indexOf('.')));

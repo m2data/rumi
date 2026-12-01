@@ -691,15 +691,32 @@ console.log('== Delta Quelltabellen ergänzt und aktualisiert ==');
   t('neues System wird angelegt', !!Q['Kasse.Bon']);
   const K = Q['Webshop.Kunde'];
   t('vorhandene Tabelle: neue Spalte ergänzt', !!K && K.attrs.some(a => a.name === 'Treuepunkte'));
-  t('… die alten Spalten bleiben', !!K && kundeSpalten.every(n => K.attrs.some(a => a.name === n)),
+  // Nennt das Delta Spalten, gilt seine Liste: was nur im Bestand stand, entfällt
+  t('… Spalten nur im Bestand entfallen', !!K && K.attrs.map(a => a.name).join(',') === 'KundeID,Treuepunkte',
     K && K.attrs.map(a => a.name).join(','));
   t('vorhandene Spalte: das Delta gewinnt', !!K && K.attrs.find(a => a.name === 'KundeID').type === 'char(20)');
+  const entfallen = kundeSpalten.filter(n => n !== 'KundeID');
+  const kundeGo = S.model.objects.Kunde;
+  t('das Geschäftsobjekt verliert die Herkunft entfallener Spalten', entfallen.length > 0 && !!kundeGo
+    && kundeGo.attrs.every(a => a.quellen.every(q => !entfallen.some(n => q === 'Webshop.Kunde.' + n))),
+    kundeGo && kundeGo.attrs.map(a => a.name + '=' + quellen(a.quellen)).join(' '));
   t('nichts wird gelöscht', tabellenVorher.every(n => Q[n]) && gosVorher.every(n => S.model.objects[n]));
   t('und nichts gefragt', fragen.length === 0, fragen.length + ' Fragen');
   t('die Rückmeldung zählt', /2 neu, 1 zusammengeführt/.test($('toast').textContent), $('toast').textContent);
 
   api.undo();
   t('ein Schritt im Verlauf', S.quellText === vorher && !S.model.objects.Gutschein);
+
+  // Ohne Spalten im Delta bleiben die des Bestands: nur Tabellenangaben ergänzen
+  const spaltenText = ()=> S.quellModell.objects['Webshop.Kunde'].attrs.map(a => a.name).join(',');
+  await fuettern('quellDeltaInput', 'nurdesc.yaml', 'SourceTables:\n  Webshop:\n    Kunde:\n      desc: Neu.\n');
+  t('Delta ohne attributes: die Spalten bleiben', spaltenText() === kundeSpalten.join(','), spaltenText());
+  t('… und die Tabellenangabe kommt', S.quellModell.objects['Webshop.Kunde'].desc === 'Neu.', S.quellModell.objects['Webshop.Kunde'].desc);
+  api.undo();
+  await fuettern('quellDeltaInput', 'leer.yaml', 'SourceTables:\n  Webshop:\n    Kunde:\n      attributes: []\n');
+  t('leere attributes zählen als keine', spaltenText() === kundeSpalten.join(','), spaltenText());
+  api.undo();
+  t('… beides rückgängig', S.quellText === vorher, S.quellText.slice(0, 300));
 
   const nachUndo = S.quellText;
   await fuettern('quellDeltaInput', 'kaputt.yaml', 'BusinessObjects:\n  X:\n    Domain: D\n');
