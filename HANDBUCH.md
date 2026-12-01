@@ -550,7 +550,7 @@ Git.
 | Hierarchiebeschreibung (YAML) … | ersetzt den Diagrammbaum |
 | Positionsinformationen (JSON) … | übernimmt Anordnungen, Kantenzüge und Einstellungen |
 | Quelltabellen (YAML) … | ersetzt die Tabellen; fragt nach verwaisten Geschäftsobjekten (Kapitel 17) |
-| Delta Quelltabellen (YAML) … | **ergänzt** die Tabellen, löscht nichts (Kapitel 17) |
+| Delta Quelltabellen (YAML) … | **ergänzt** die Tabellen und gleicht ihre Spalten ab, löscht keine Tabelle (Kapitel 17) |
 
 **Ein Delta einspielen** vereinigt zwei Modelle: gleichnamige Objekte werden zu
 einem **Superset** aus beiden Fassungen. Näheres im [Anhang A](#delta-zwei-modelle-vereinigen).
@@ -790,9 +790,15 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
   ersetzt die Tabellen nicht, sondern ergänzt sie — wie das Delta der
   Geschäftsobjekte: neue Tabellen kommen in den Abschnitt ihres Systems (ein
   neues System entsteht am Ende), gleichnamige werden zusammengeführt
-  (Spalten und Beziehungen beider Fassungen bleiben, gleichnamige und
-  Einzelwerte wie Domain, desc, business_object nimmt das Delta). Gelöscht
-  wird nichts, gefragt wird darum auch nicht. Danach läuft die Übernahme.
+  (Beziehungen beider Fassungen bleiben, gleichnamige und Einzelwerte wie
+  Domain, desc, business_object nimmt das Delta). Nur die **Spalten** werden
+  abgeglichen: nennt das Delta zu einer Tabelle Spalten (`attributes`), gilt
+  seine Liste — gleichnamige nimmt das Delta, neue kommen ans Ende, Spalten
+  nur im Bestand entfallen. Nennt es keine (kein `attributes` oder ein
+  leeres), bleiben die Spalten stehen; so ergänzt man allein die
+  Tabellenangaben. Tabellen werden nie gelöscht, gefragt wird darum auch
+  nicht. Danach läuft die Übernahme; an den Geschäftsobjekten verschwinden
+  entfallene Spalten aus `attribut_sources`, die Attribute bleiben.
 - Die Rückmeldung zählt je Geschäftsobjekt: „Übernahme: 1 angelegt, 5
   aktualisiert, 3 unverändert".
 - Ein Objektname mit `:`, `#` oder `"` wird nicht angelegt und gemeldet.

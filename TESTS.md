@@ -117,7 +117,8 @@ auch einzeln ausführen (`node test/rauch/kanten.js`). Der gemeinsame Start
   übereinstimmenden Quellen, Weggefallenes entfernen, Schutzregel für Tabellen
   anderer Dateien, zweiter Lauf ohne Änderung), Rückfrage nach verwaisten
   Geschäftsobjekten beim Laden (Ja/Nein, Hierarchie, eingehende Beziehungen,
-  teilweise Betroffene), Delta Quelltabellen (ergänzen, zusammenführen, nichts
+  teilweise Betroffene), Delta Quelltabellen (ergänzen, zusammenführen, Spalten
+  abgleichen, ohne oder mit leerem attributes bleiben sie, keine Tabelle
   löschen, neues System), ein Verlaufsschritt, Erhalt der Herkunft beim
   Bearbeiten; dazu Domain als Liste und die führende Domäne (leading_domain) in
   Objektliste, Kasten, Domänen-Element,
