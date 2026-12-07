@@ -564,6 +564,16 @@ Das Einspielen ist eine ganz normale Aktion — Strg+Z nimmt es wieder heraus.
 | Hierarchiebeschreibung (YAML) | der Diagrammbaum, `Name_hier.yaml` |
 | Positionsinformationen (JSON) | Anordnungen, Kantenzüge, Einstellungen |
 
+**Nur die Auswahl** — in der Objektliste mehrere Geschäftsobjekte bzw.
+Quelltabellen mit Strg- oder Umschalt-Klick markieren (auch ausgeblendete),
+dann im Kontextmenü „… als YAML exportieren". Heraus kommt ein Auszug der
+Datei mit nur diesen Objekten, `Name_auswahl.yaml` bzw.
+`Name_quellen_auswahl.yaml`. Kopf (`meta`) und Schreibweise bleiben wie in der
+Datei, ein Quellsystem ohne markierte Tabelle entfällt. Beziehungen und
+`references` auf nicht markierte Objekte bleiben wörtlich stehen — allein
+geladen meldet die Prüfung sie als offene Ziele. Das Modell selbst bleibt
+unverändert.
+
 **Diagramm exportieren**
 
 - **Stand als HTML sichern** — eine eigenständige HTML-Datei, die das Modell,

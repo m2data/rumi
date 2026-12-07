@@ -571,6 +571,77 @@ console.log('== Jede gespeicherte YAML ist einheitlich ==');
   win.URL.createObjectURL = echt;
 }
 
+console.log('== Markierte Objekte als YAML exportieren ==');
+{
+  /* Bedienweg: in der Liste mit Strg-Klick markieren, Rechtsklick auf eine
+     Zeile, Eintrag „… als YAML exportieren". Mitgeschnitten werden der
+     Dateiname (über das <a>) und der Inhalt (über den Blob). */
+  const blobs = [], anker = [];
+  const echtUrl = win.URL.createObjectURL, echtEl = document.createElement;
+  win.URL.createObjectURL = b => { blobs.push(b); return 'blob:x'; };
+  document.createElement = tag => { const el = echtEl(tag); if(tag === 'a') anker.push(el); return el; };
+  const text = () => blobs.length ? blobs[blobs.length - 1].teile.join('') : '';
+  const datei = () => anker.length ? anker[anker.length - 1].download : '(keine)';
+  const zeile = id => [...document.getElementById('objectList').querySelectorAll('button')].find(b => b.dataset.id === id);
+  const strgKlick = id => dispatch(zeile(id), 'click', {ctrlKey:true});
+  const ctx = () => document.getElementById('ctxMenu');
+  const exportKnopf = () => ctx().querySelector('[data-ctx="export"]');
+
+  const go = ['# Kopfkommentar', 'meta:', '  titel: Auszugtest', 'BusinessObjects:',
+    ...['A','B','C','D'].flatMap((n, i, l)=> ['  ' + n + ':', '    Domain: X',
+      '    relationships:', '    - to: ' + l[(i + 1) % 4]]), ''].join('\n');
+  await api.loadYaml(go, 'auszug.yaml');
+  S.quellenAn = false; S.pflegeAn = false;
+  api.setMode('komplett');
+  S.modellName = 'Vertrieb';
+  dispatch(document.querySelector('.sidetab[data-pane="objects"]'), 'click', {});
+  // B ausblenden: auch Ausgeblendetes lässt sich in der Liste markieren und exportieren
+  const chkB = [...document.getElementById('objectList').querySelectorAll('.ochk')].find(c => c.dataset.id === 'o:B');
+  chkB.checked = false; dispatch(chkB, 'change', {});
+  S.sel = new Set(); S.selected = null;
+  strgKlick('o:A'); strgKlick('o:B');
+  t('zwei Objekte markiert', S.sel.size === 2 && S.sel.has('o:A') && S.sel.has('o:B'), [...S.sel].join());
+  dispatch(zeile('o:A'), 'contextmenu', {clientX:5, clientY:5});
+  t('das Kontextmenü bietet den Export auch ohne „bearbeiten"',
+    !!exportKnopf() && /2 Geschäftsobjekte als YAML exportieren/.test(exportKnopf().textContent)
+    && !ctx().querySelector('[data-ctx="delete"]'), ctx().innerHTML);
+  const vorher = S.yamlText;
+  dispatch(exportKnopf(), 'click', {});
+  t('Datei heißt <Modell>_auswahl.yaml', datei() === 'Vertrieb_auswahl.yaml', datei());
+  t('der Auszug enthält genau A und B, auch das ausgeblendete',
+    /\n {2}A:\n/.test(text()) && /\n {2}B:\n/.test(text()) && !/\n {2}[CD]:\n/.test(text()), text());
+  t('Kopf mit meta und Kommentar bleibt', text().startsWith('# Kopfkommentar\nmeta:\n  titel: Auszugtest\nBusinessObjects:'), text());
+  t('Verweise auf nicht Gewählte bleiben wörtlich stehen', text().includes('    - to: C'), text());
+  t('das Modell bleibt unverändert', S.yamlText === vorher);
+
+  // Quelltabellen: zwei Tabellen aus verschiedenen Systemen, ein drittes System fällt weg
+  const q = ['meta:', '  titel: Quellauszug', 'SourceTables:',
+    '  Shop:', '    Auftrag:', '      Domain: D', '    Kunde:', '      Domain: D',
+    '  Alt:', '    Lager:', '      Domain: D',
+    '  Rest:', '    Sonst:', '      Domain: D', ''].join('\n');
+  api.loadQuellen(q, 'auszug-q.yaml');
+  S.quellenAn = true; S.quellPflegeAn = false;
+  api.setMode('quellen');
+  dispatch(document.querySelector('.sidetab[data-pane="objects"]'), 'click', {});
+  S.sel = new Set(); S.selected = null;
+  strgKlick('o:Shop.Kunde'); strgKlick('o:Alt.Lager');
+  dispatch(zeile('o:Alt.Lager'), 'contextmenu', {clientX:5, clientY:5});
+  t('Quelltabellen: Eintrag nennt die Art', !!exportKnopf() && /2 Quelltabellen als YAML exportieren/.test(exportKnopf().textContent),
+    ctx().innerHTML);
+  const vorQ = S.quellText;
+  dispatch(exportKnopf(), 'click', {});
+  t('Datei heißt <Modell>_quellen_auswahl.yaml', datei() === 'Vertrieb_quellen_auswahl.yaml', datei());
+  t('beide Tabellen unter ihrem System, meta bleibt',
+    text().includes('meta:\n  titel: Quellauszug') && text().includes('  Shop:\n    Kunde:\n')
+    && text().includes('  Alt:\n    Lager:\n'), text());
+  t('nicht Gewähltes und leere Systeme fehlen',
+    !text().includes('Auftrag') && !text().includes('Rest') && !text().includes('Sonst'), text());
+  t('die Quelltabellen bleiben unverändert', S.quellText === vorQ);
+
+  win.URL.createObjectURL = echtUrl; document.createElement = echtEl;
+  api.setMode('komplett');
+}
+
 console.log('== Projektordner: alle Dateien auf einmal laden und speichern ==');
 {
   /* Ein nachgebauter Ordner-Handle wie aus showDirectoryPicker: values()

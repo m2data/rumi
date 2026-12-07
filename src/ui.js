@@ -1197,8 +1197,8 @@ menu.querySelectorAll('button').forEach(b=> b.onclick = ()=>{
 });
 
 /* Kontextmenü am Kasten und an der Zeile der Objektliste: dieselben Aktionen
-   wie im Detailbereich und auf der Entf-Taste, dort erreichbar, wo das Objekt liegt — neue Fähigkeiten
-   kommen keine dazu. Der Inhalt entsteht bei jedem Öffnen, denn welche
+   wie im Detailbereich und auf der Entf-Taste, dort erreichbar, wo das Objekt liegt; dazu
+   der Export der Auswahl als YAML. Der Inhalt entsteht bei jedem Öffnen, denn welche
    Einträge gelten, hängt an der Größe der Auswahl, an der Art des Objekts und
    am Schalter „Geschäftsobjekte bearbeiten". Geschlossen wird es von
    closeMenus() — es trägt die Klasse .menu und hängt damit schon an Escape
@@ -1215,6 +1215,10 @@ function ctxMenuOeffnen(n, x, y){
         ? `<button data-ctx="edit">Bearbeiten …</button>`
           + (S.mode !== 'quellen' ? `<button data-ctx="attrdlg">Attribute zusammenführen …</button>` : '')
         : '')
+    + (weg.length
+        ? `<button data-ctx="export">${weg.length} ${S.mode === 'quellen'
+            ? (weg.length > 1 ? 'Quelltabellen' : 'Quelltabelle')
+            : (weg.length > 1 ? 'Geschäftsobjekte' : 'Geschäftsobjekt')} als YAML exportieren</button>` : '')
     + (pflegeErlaubt() && weg.length
         ? `<hr><button data-ctx="delete">${weg.length > 1 ? weg.length + ' Objekte' : 'Objekt'} löschen …</button>` : '');
   if(!m.innerHTML){ closeMenus(); return; }
@@ -1228,6 +1232,12 @@ function ctxMenuOeffnen(n, x, y){
     if(a === 'related') addRelated(n.id);
     if(a === 'edit') pflegeStart(n.id);
     if(a === 'attrdlg') attributDialogAuf(n.id);
+    if(a === 'export'){
+      const text = auswahlDateiText(weg.map(id => id.slice(2)));
+      if(text == null){ toast('Die Auswahl steht so nicht im Modelltext'); return; }
+      download(text, dateiName(S.mode === 'quellen' ? '_quellen_auswahl' : '_auswahl', '.yaml'), 'text/yaml');
+      toast(weg.length + (weg.length === 1 ? ' Objekt exportiert' : ' Objekte exportiert'));
+    }
     if(a === 'delete') pflegeLoeschen(weg);
   });
   closeMenus(m);
@@ -1257,6 +1267,21 @@ modellNameFeld.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') modellNa
    Projektordner, damit beide nicht auseinanderlaufen. Jede YAML einheitlich. */
 const goDateiText = ()=> yamlEinheitlich(S.yamlText);
 const quellDateiText = ()=> yamlEinheitlich(quellTextAkt());
+/* Ein Auszug der aktuellen Datei mit nur den genannten Objekten bzw.
+   Quelltabellen. Er entsteht aus dem Modelltext wie beim Löschen: Kopf (meta,
+   Lizenz) und Schreibweise bleiben, Verweise auf nicht Ausgewählte auch — der
+   Auszug ist eine wörtliche Kopie der Blöcke. Ein Systemabschnitt ohne
+   gewählte Tabelle entfällt. */
+function auswahlDateiText(namen){
+  const B = aktZerleger()(aktText());
+  if(!B) return null;
+  const rein = new Set(namen);
+  // An Ort und Stelle: aufraeumen() hält die Liste der Zerlegung fest
+  for(let i = B.blocks.length - 1; i >= 0; i--)
+    if(B.blocks[i].name && !rein.has(B.blocks[i].name)) B.blocks.splice(i, 1);
+  if(B.aufraeumen) B.aufraeumen();
+  return yamlEinheitlich(pfZusammen(B));
+}
 /* Die Hierarchiebeschreibung, aus jedem Modus heraus. */
 function hierDateiText(){
   return imBereich('hierarchie', ()=>{

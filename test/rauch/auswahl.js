@@ -471,13 +471,13 @@ console.log('== Kontextmenü am Objekt ==');
     t('Rechtsklick auf den Kasten öffnet das Menü und markiert das Objekt',
       ctx().classList.contains('open') && S.sel.has(obj.id) && ev1.defaultPrevented,
       'open=' + ctx().classList.contains('open') + ' sel=' + [...S.sel].join(','));
-    t('ohne „Bearbeiten" nur Ausblenden und Verknüpfte',
-      eintraege() === 'hide,related', eintraege());
+    t('ohne „Bearbeiten" nur Ausblenden, Verknüpfte und Export',
+      eintraege() === 'hide,related,export', eintraege());
 
     S.pflegeAn = true;
     dispatch(kastenVon(obj.id), 'contextmenu', {clientX:120, clientY:90});
     t('mit „Bearbeiten" kommen Bearbeiten, Attribute zusammenführen und Löschen dazu',
-      eintraege() === 'hide,related,edit,attrdlg,delete', eintraege());
+      eintraege() === 'hide,related,edit,attrdlg,export,delete', eintraege());
 
     dispatch(ctx().querySelector('[data-ctx="hide"]'), 'click', {});
     t('„Ausblenden" blendet das Objekt aus', S.graph.byId.get(obj.id).hidden === true);
