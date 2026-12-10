@@ -262,7 +262,8 @@ function renderOutlineTree(){
       ? `<span class="tw" data-toggle="${esc(node.id)}">${open ? '▾' : '▸'}</span>`
       : `<span class="tw leaf">·</span>`;
     s += `<span class="lbl">${esc(node.name)}</span>`;
-    s += `<span class="cnt">${node.objekte.length}</span></div>`;
+    // gezählt wird, was das Diagramm zeigt: die gemerkte Menge, sonst die Liste
+    s += `<span class="cnt">${(S.hierShown[node.id] || node.objekte).length}</span></div>`;
     if(kids && open) s += node.kinder.map(k => twig(k, depth + 1)).join('');
     return s;
   };

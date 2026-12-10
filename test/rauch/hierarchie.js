@@ -490,5 +490,34 @@ console.log('== Falsche Datei als Hierarchiebeschreibung: Meldung, nichts ersetz
     && S.bereiche.hierarchie.outline.roots.map(r => r.name).join(',') === 'Leer,Thema', m);
 }
 
+console.log('== Baum zählt die eingeblendeten Tabellen eines eigenen Diagramms ==');
+{
+  /* Ein selbst angelegtes Diagramm hat keine Liste in der Datei; was es zeigt,
+     steht allein in der gemerkten Menge. Der Baum zählte nur die Liste und
+     zeigte darum immer 0 — nach dem Einblenden wie nach dem Speichern. */
+  S.quellenAn = true; S.pflegeAn = true; S.quellPflegeAn = true;
+  global.prompt = ()=> 'x';
+  api.setMode('quellen');
+  api.outlineAdd(null, 'Eigen');
+  S.hierOpen.add('Eigen');                 // aufgeklappt, damit das Unterdiagramm im Baum steht
+  const id = api.outlineAdd('Eigen', 'Auswahl');
+  const zahl = ()=>{
+    const d = [...document.querySelectorAll('.dnode')].find(e => e.dataset.id === id);
+    return d ? d.querySelector('.cnt').textContent : '?';
+  };
+  const namen = Object.keys(S.quellModell.objects).slice(0, 3);
+  namen.forEach(n=>{
+    const c = document.querySelector('.olist .ochk[data-id="o:' + n + '"]');
+    c.checked = true; dispatch(c, 'change', {});
+  });
+  t('nach dem Einblenden zeigt der Baum 3', zahl() === '3', zahl());
+  api.setSelection(['o:' + namen[0]]);
+  dispatch(document.getElementById('detailBody').querySelector('[data-edit]'), 'click', {});
+  document.getElementById('pfDesc').value = 'nur die Beschreibung';
+  dispatch(document.getElementById('pfSave'), 'click', {});
+  t('nach dem Speichern zeigt der Baum weiter 3', zahl() === '3', zahl());
+  api.setMode('hierarchie');
+}
+
 finish();
 })();

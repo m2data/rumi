@@ -371,6 +371,7 @@ function updateVisCount(){
   const total = list.length;
   const vis = list.filter(n => !n.hidden).length;
   $('visCount').textContent = vis === total ? `${total}` : `${vis} / ${total}`;
+  if(S.mode !== 'komplett') renderOutlineTree();   // die Zahl am Diagramm im Baum zieht mit
 }
 
 function setVisible(id, on){
