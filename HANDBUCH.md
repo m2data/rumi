@@ -550,7 +550,7 @@ Git.
 | Hierarchiebeschreibung (YAML) … | ersetzt den Diagrammbaum |
 | Positionsinformationen (JSON) … | übernimmt Anordnungen, Kantenzüge und Einstellungen |
 | Quelltabellen (YAML) … | ersetzt die Tabellen; fragt nach verwaisten Geschäftsobjekten (Kapitel 17) |
-| Delta Quelltabellen (YAML) … | **ergänzt** die Tabellen und gleicht ihre Spalten ab, löscht keine Tabelle (Kapitel 17) |
+| Delta Quelltabellen (YAML) … | **ergänzt** die Tabellen und gleicht ihre Spalten und Beziehungen ab, löscht keine Tabelle (Kapitel 17) |
 
 **Ein Delta einspielen** vereinigt zwei Modelle: gleichnamige Objekte werden zu
 einem **Superset** aus beiden Fassungen. Näheres im [Anhang A](#delta-zwei-modelle-vereinigen).
@@ -779,8 +779,10 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
 - **Aktualisieren:** Jeder Lauf gleicht **alle** zugeordneten Tabellen ab, auch
   schon übernommene: Fehlendes kommt dazu, Übernommenes wird erneuert, nichts
   wird doppelt eingetragen; ohne neue Daten ändert ein Lauf nichts. Ist eine
-  Spalte weggefallen, verschwindet sie aus `attribut_sources` (das Attribut
-  bleibt). Ist eine Tabelle einem anderen oder keinem Objekt mehr zugeordnet,
+  Spalte oder Beziehung weggefallen, verschwindet sie aus `attribut_sources`
+  bzw. `Relation_Sources`; bleibt dem Attribut oder der Beziehung damit keine
+  Quelle, entfällt es ganz — ein Business Key auf das Attribut mit. Was nie
+  eine Quelle hatte, ist von Hand gepflegt und bleibt. Ist eine Tabelle einem anderen oder keinem Objekt mehr zugeordnet,
   verschwindet sie beim bisherigen aus `Table_Sources`, `attribut_sources`,
   `Relation_Sources` und der Beschreibung. Eine Tabelle, die in der geladenen
   Tabellendatei gar nicht vorkommt, bleibt unangetastet — sie kann aus einer
@@ -800,15 +802,16 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
   ersetzt die Tabellen nicht, sondern ergänzt sie — wie das Delta der
   Geschäftsobjekte: neue Tabellen kommen in den Abschnitt ihres Systems (ein
   neues System entsteht am Ende), gleichnamige werden zusammengeführt
-  (Beziehungen beider Fassungen bleiben, gleichnamige und Einzelwerte wie
-  Domain, desc, business_object nimmt das Delta). Nur die **Spalten** werden
-  abgeglichen: nennt das Delta zu einer Tabelle Spalten (`attributes`), gilt
-  seine Liste — gleichnamige nimmt das Delta, neue kommen ans Ende, Spalten
-  nur im Bestand entfallen. Nennt es keine (kein `attributes` oder ein
-  leeres), bleiben die Spalten stehen; so ergänzt man allein die
-  Tabellenangaben. Tabellen werden nie gelöscht, gefragt wird darum auch
-  nicht. Danach läuft die Übernahme; an den Geschäftsobjekten verschwinden
-  entfallene Spalten aus `attribut_sources`, die Attribute bleiben.
+  (Einzelwerte wie Domain, desc, business_object nimmt das Delta). Die
+  **Spalten** und **Beziehungen** werden abgeglichen: nennt das Delta zu einer
+  Tabelle Spalten (`attributes`) bzw. Beziehungen (`relationships`, auch als
+  Abbildung), gilt seine Liste — gleichnamige nimmt das Delta, neue kommen
+  ans Ende, was nur im Bestand steht, entfällt. Nennt es keine (kein Feld oder
+  ein leeres), bleiben sie stehen; so ergänzt man allein die Tabellenangaben.
+  Die letzte Beziehung einer Tabelle entfernt darum nur das Laden der ganzen
+  Datei. Tabellen werden nie gelöscht, gefragt wird darum auch nicht. Danach
+  läuft die Übernahme; an den Geschäftsobjekten entfallen Attribute und
+  Beziehungen, denen keine Quelle mehr bleibt (siehe „Aktualisieren").
 - Die Rückmeldung zählt je Geschäftsobjekt: „Übernahme: 1 angelegt, 5
   aktualisiert, 3 unverändert".
 - Ein Objektname mit `:`, `#` oder `"` wird nicht angelegt und gemeldet.

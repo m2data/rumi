@@ -114,11 +114,13 @@ auch einzeln ausführen (`node test/rauch/kanten.js`). Der gemeinsame Start
   ohne Business Keys, die
   Herkunftsfelder `Table_Sources`/`Relation_Sources`/`attribut_sources`,
   Aktualisieren bei jedem Lauf (Beschreibungsblock erneuern, Eigenschaften aus
-  übereinstimmenden Quellen, Weggefallenes entfernen, Schutzregel für Tabellen
+  übereinstimmenden Quellen, Weggefallenes entfernen — Attribute und
+  Beziehungen ohne verbliebene Quelle ganz, von Hand gepflegte bleiben —, Schutzregel für Tabellen
   anderer Dateien, zweiter Lauf ohne Änderung), Rückfrage nach verwaisten
   Geschäftsobjekten beim Laden (Ja/Nein, Hierarchie, eingehende Beziehungen,
   teilweise Betroffene), Delta Quelltabellen (ergänzen, zusammenführen, Spalten
-  abgleichen, ohne oder mit leerem attributes bleiben sie, keine Tabelle
+  und Beziehungen abgleichen, auch in Form D, ohne oder mit leerem Feld bleiben
+  sie, an den Geschäftsobjekten entfällt, was keine Quelle mehr hat, keine Tabelle
   löschen, neues System), ein Verlaufsschritt, Erhalt der Herkunft beim
   Bearbeiten; dazu Domain als Liste und die führende Domäne (leading_domain) in
   Objektliste, Kasten, Domänen-Element,

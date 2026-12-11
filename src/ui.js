@@ -1609,7 +1609,8 @@ const feldGruppe = k => (FELD_SCHREIBWEISEN.find(g => g.includes(k)) || [k])[0];
 
 /* abgleich: Felder, deren Liste nicht vereinigt, sondern mit dem Delta
    abgeglichen wird — Einträge nur der Basis entfallen. Hat das Delta dort
-   keine Einträge, bleibt die Liste der Basis. Gilt nur auf dieser Ebene. */
+   keine Einträge, bleibt die Liste der Basis; ist sein Feld eine Abbildung
+   (Beziehungen in Form D), gilt sie als Ganzes. Gilt nur auf dieser Ebene. */
 function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
   const B = splitObjectFields(baseLines), D = splitObjectFields(deltaLines);
   if(B.fieldCol == null) return deltaLines.slice();
@@ -1627,11 +1628,14 @@ function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
     if(df.key !== bf.key) df = {key: bf.key, lines: [df.lines[0].replace(df.key, bf.key), ...df.lines.slice(1)]};
     const bl = splitListItems(bf), dl = splitListItems(df);
     const abgleichen = abgleich.has(g);
-    if(abgleichen && !dl.items.length){ out.push(...bf.lines); return; }        // Delta ohne Einträge: Basis bleibt
+    const ohneWert = f => /:\s*(#.*)?$/.test(f.lines[0]);
+    if(abgleichen && !dl.items.length){
+      const abbildung = ohneWert(df) && splitObjectFields(df.lines).fieldCol != null;
+      out.push(...(abbildung ? df.lines : bf.lines)); return;                   // Delta ohne Einträge: Basis bleibt
+    }
     // Abbildung gegen Abbildung (relationships in Form D): Einträge vereinigen
     // wie die Felder eines Objekts, statt die Abbildung der Basis zu verwerfen
     // (nur bei leerer Kopfzeile — „desc: |" mit „Hinweis: …" darunter ist Text)
-    const ohneWert = f => /:\s*(#.*)?$/.test(f.lines[0]);
     if(!bl.items.length && !dl.items.length && ohneWert(bf) && ohneWert(df) && splitObjectFields(bf.lines).fieldCol != null
        && splitObjectFields(df.lines).fieldCol != null){ out.push(...mergeObjectBlocks(bf.lines, df.lines)); return; }
     if(!bl.items.length || !dl.items.length){ out.push(...df.lines); return; }  // Einzelwert: Delta gewinnt
@@ -1797,10 +1801,10 @@ function waisenLoeschen(namen){
 
 /* Delta Quelltabellen: wie das Delta der Geschäftsobjekte, nur zwei Ebenen
    tief. Neue Tabellen kommen in den Abschnitt ihres Systems (fehlt er, wird
-   er angelegt), gleichnamige werden zum Superset verschmolzen. Nur die
-   Spalten (attributes) werden abgeglichen: nennt das Delta welche, entfallen
-   die, die nur im Bestand stehen; nennt es keine, bleiben sie. Tabellen
-   werden nie gelöscht. */
+   er angelegt), gleichnamige werden zum Superset verschmolzen. Nur Spalten
+   (attributes) und Beziehungen (relationships) werden abgeglichen: nennt das
+   Delta welche, entfallen die, die nur im Bestand stehen; nennt es keine,
+   bleiben sie. Tabellen werden nie gelöscht. */
 function mergeQuellText(baseText, deltaText){
   const B = splitQuellTabellen(baseText), D = splitQuellTabellen(deltaText);
   if(!B || !D) return null;
@@ -1810,7 +1814,7 @@ function mergeQuellText(baseText, deltaText){
     const da = B.blocks.find(b => b.name === d.name);
     if(da){
       merged++;
-      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)), new Set(['attributes']));
+      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)), new Set(['attributes', 'relationships']));
     } else {
       added++;
       B.einhaengen({name: d.name, lines: d.lines}, d.name.slice(0, d.name.indexOf('.')));

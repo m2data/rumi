@@ -4,7 +4,8 @@
    ergänzt es. Die Herkunft wird festgehalten: Table_Sources am Objekt,
    Relation_Sources an der Beziehung, attribut_sources am Attribut. Jeder Lauf
    gleicht alle zugeordneten Tabellen ab: Fehlendes kommt dazu, Übernommenes
-   wird aus den Quellen erneuert, Weggefallenes entfernt; ohne neue Daten
+   wird aus den Quellen erneuert, Weggefallenes entfernt (ein Attribut oder
+   eine Beziehung ohne verbliebene Quelle ganz); ohne neue Daten
    ändert ein Lauf nichts.
    Geschrieben wird über dieselbe Text-Chirurgie wie beim Bearbeiten
    (goObjektAnlegen, goObjektAendern): nur die betroffenen Stellen ändern sich.
@@ -115,6 +116,16 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
       e.rels.forEach(x => { x.quellen = x.quellen.filter(h => h.split('→')[0] !== n); });
       e.desc = descErneuern(e.desc, n, '');
     });
+  }
+  /* Hat ein übernommenes Attribut oder eine übernommene Beziehung dabei die
+     letzte Quelle verloren, entfällt es — ein Business Key auf das Attribut
+     mit. Was nie eine Quelle hatte, ist von Hand gepflegt und bleibt. */
+  for(const {e} of entwuerfe.values()){
+    const verwaist = x => x._alt && x._alt.quellen.length && !x.quellen.length;
+    const entfallen = e.attrs.filter(verwaist).map(a => a.name);
+    e.attrs = e.attrs.filter(a => !verwaist(a));
+    e.keys = e.keys.filter(k => !entfallen.includes(k));
+    e.rels = e.rels.filter(x => !verwaist(x));
   }
 
   for(const t of Object.values(tabellen)){

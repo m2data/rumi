@@ -463,8 +463,8 @@ console.log('== Aktualisieren aus den Quellen ==');
   setze(tabellen('', 'bigint', false, 'Ware'));
   menue();
   W = S.model.objects.Ware;
-  t('eine weggefallene Spalte verschwindet aus attribut_sources, das Attribut bleibt',
-    !!W.attrs.find(a => a.name === 'Farbe') && !W.attrs.find(a => a.name === 'Farbe').quellen.length);
+  t('eine weggefallene Spalte: das Attribut ohne verbliebene Quelle entfällt',
+    !W.attrs.find(a => a.name === 'Farbe'), W.attrs.map(a => a.name).join(','));
 
   setze(tabellen('Dritter Text.', 'bigint', false, 'Lager'));
   menue();
@@ -733,6 +733,82 @@ console.log('== Delta Quelltabellen ergänzt und aktualisiert ==');
   t('mit business_object kommt das Objekt', !!S.model.objects.Beleg && S.model.objects.Beleg.tabQuellen.join(',') === 'Kasse.Beleg');
   t('… und der Hinweis ist weg', !hinweis());
   api.undo(); api.undo();
+}
+
+console.log('== Delta Quelltabellen gleicht die Beziehungen ab ==');
+{
+  // Wie die Spalten: nennt das Delta zu einer Tabelle Beziehungen, gilt seine
+  // Liste — eine Beziehung nur im Bestand entfällt an der Tabelle, und die
+  // Übernahme nimmt sie am Objekt heraus, sobald ihr keine Quelle mehr bleibt
+  const quellenAn = S.quellenAn;
+  S.quellenAn = true;
+  global.confirm = ()=> false;
+  const pa001 = (rels, attrs = ['PERNR', 'Name'])=> ['    PA001:', '      business_object: Person',
+    '      attributes:', ...attrs.flatMap(a => ['      - name: ' + a, ...(a === 'PERNR' ? ['        primary_key: true'] : [])]),
+    ...(rels ? ['      relationships:', ...rels.map(r => '      - to: HR.' + r)] : [])];
+  const basis = ['SourceTables:', '  HR:', ...pa001(['PA002', 'PA003']),
+    '    PA002:', '      business_object: Abteilung', '    PA003:', '      business_object: Stelle', ''].join('\n');
+  // Jeder Fall vom frisch geladenen Stand: ein Delta ohne Wirkung ist kein Schritt im Verlauf
+  const neu = async ()=>{
+    await api.loadYaml('BusinessObjects:\n  Person:\n    Domain: HR\n    attributes:\n    - name: Notiz\n'
+      + '    relationships:\n    - to: Eigenes\n  Eigenes:\n    Domain: HR\n', 'hr.yaml');
+    api.loadQuellen(basis, 'hr_quellen.yaml');
+  };
+  const delta = zeilen => fuettern('quellDeltaInput', 'd.yaml', ['SourceTables:', '  HR:', ...zeilen, ''].join('\n'));
+  const tab = ()=> S.quellModell.objects['HR.PA001'].rels.map(r => r.to).join(',');
+  const go = ()=> S.model.objects.Person.rels.map(r => r.to).join(',');
+  const goAttr = ()=> S.model.objects.Person.attrs.map(a => a.name).join(',');
+
+  await neu();
+  t('Ausgangslage', tab() === 'HR.PA002,HR.PA003' && go() === 'Eigenes,Abteilung,Stelle', tab() + ' | ' + go());
+  const qVorher = S.quellText, yVorher = S.yamlText;
+  await delta(pa001(['PA002']));
+  t('Beziehung nur im Bestand entfällt an der Tabelle', tab() === 'HR.PA002', tab());
+  t('… und am Geschäftsobjekt', go() === 'Eigenes,Abteilung', go());
+  t('… samt ihrer Herkunft', !/PA001→HR\.PA003/.test(S.yamlText), S.yamlText);
+  t('von Hand gepflegte Beziehung bleibt', /Eigenes/.test(go()), go());
+  t('die Rückmeldung zählt die Aktualisierung', /1 aktualisiert/.test($('toast').textContent), $('toast').textContent);
+  api.undo();
+  t('ein Schritt im Verlauf', S.quellText === qVorher && S.yamlText === yVorher);
+
+  await neu();
+  await delta(['    PA001:', '      desc: Neu.']);
+  t('ohne relationships bleiben sie', tab() === 'HR.PA002,HR.PA003' && go() === 'Eigenes,Abteilung,Stelle', tab() + ' | ' + go());
+  await neu();
+  await delta(['    PA001:', '      relationships: []']);
+  t('leeres relationships zählt als keins', tab() === 'HR.PA002,HR.PA003' && go() === 'Eigenes,Abteilung,Stelle', tab() + ' | ' + go());
+
+  await neu();
+  await delta([...pa001(['PA002', 'PA004']), '    PA004:', '      business_object: Planstelle']);
+  t('neue Beziehung kommt dazu, die entfallene geht', tab() === 'HR.PA002,HR.PA004', tab());
+  t('… auch am Geschäftsobjekt', go() === 'Eigenes,Abteilung,Planstelle', go());
+
+  // Attribute ebenso: entfällt die letzte Quellspalte, entfällt das Attribut, ein Business Key mit
+  await neu();
+  t('Attribute: Ausgangslage', goAttr() === 'Notiz,PERNR,Name' && S.model.objects.Person.keys.join(',') === 'PERNR',
+    goAttr() + ' | ' + S.model.objects.Person.keys.join(','));
+  await delta(pa001(null, ['PERNR']));
+  t('Attribut ohne Quellspalte entfällt', goAttr() === 'Notiz,PERNR', goAttr());
+  await delta(pa001(null, ['Name']));
+  t('… auch als Business Key', goAttr() === 'Notiz,Name' && !S.model.objects.Person.keys.length,
+    goAttr() + ' | ' + S.model.objects.Person.keys.join(','));
+  t('von Hand gepflegtes Attribut bleibt', /Notiz/.test(goAttr()), goAttr());
+
+  // Laden ersetzt die Tabellen: dieselbe Übernahme, dasselbe Ergebnis
+  await neu();
+  api.loadQuellen(basis.replace('      - to: HR.PA003\n', ''), 'hr_quellen.yaml');
+  t('Laden ohne die Beziehung: am Objekt entfällt sie auch', go() === 'Eigenes,Abteilung', go());
+
+  // Form D: Beziehungen als Abbildung unter ihrem Namen
+  const formD = namen => ['    PA001:', '      business_object: Person', '      relationships:',
+    ...namen.flatMap(([n, z]) => ['        ' + n + ':', '          to: HR.' + z])];
+  api.loadQuellen(['SourceTables:', '  HR:', ...formD([['hatAbt', 'PA002'], ['hatStelle', 'PA003']]),
+    '    PA002:', '      business_object: Abteilung', '    PA003:', '      business_object: Stelle', ''].join('\n'), 'hr_quellen.yaml');
+  const tabD = ()=> S.quellModell.objects['HR.PA001'].rels.map(r => r.name + '>' + r.to).join(',');
+  t('Form D: Ausgangslage', tabD() === 'hatAbt>HR.PA002,hatStelle>HR.PA003', tabD());
+  await delta(formD([['hatAbt', 'PA002']]));
+  t('Form D: Beziehung nur im Bestand entfällt', tabD() === 'hatAbt>HR.PA002', tabD());
+  S.quellenAn = quellenAn;
 }
 
 console.log('== Neue Tabellen ersetzen alle bisherigen: schon beim ersten Laden ==');
