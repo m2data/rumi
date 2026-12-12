@@ -107,9 +107,14 @@ header{
 
 /* ---------- Hauptbereich ---------- */
 main{flex:1 1 auto;display:flex;min-height:0}
+/* Die Breite kommt nur aus der Flex-Basis (Ziehgriff), nie aus dem Inhalt:
+   ohne min-width:0 setzte das längste unteilbare Wort einer Beschreibung die
+   Untergrenze, und die Leiste sprang auf und wieder zurück. Lange Wörter
+   brechen stattdessen innerhalb der Leiste um. */
 aside{
   flex:0 0 268px;background:var(--panel);border-right:1px solid var(--hair);
   display:flex;flex-direction:column;min-height:0;
+  min-width:0;overflow-wrap:anywhere;
 }
 /* Ziehgriff an der Kante zur Zeichenfläche; ragt 3px in die Leiste hinein,
    damit er trotz schmaler Fläche gut zu treffen ist */

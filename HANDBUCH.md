@@ -79,7 +79,9 @@ Darunter die Reiter:
 Die **Breite der Seitenleiste** lässt sich an ihrer Kante zur Zeichenfläche
 mit der Maus ziehen — von 220 Pixeln bis 60 % der Fensterbreite, höchstens
 640 Pixel. Das Diagramm bleibt dabei an seiner Stelle stehen. Ein Doppelklick
-auf die Kante stellt die Standardbreite wieder her. Die Breite ist eine reine
+auf die Kante stellt die Standardbreite wieder her. Nur so ändert sich die
+Breite: lange Einträge, etwa eine Beschreibung mit einer langen Adresse,
+brechen innerhalb der Leiste um, statt sie aufzuweiten. Die Breite ist eine reine
 Ansichtssache: sie wird nirgends gespeichert und gilt bis zum Neuladen.
 
 **Zeichenfläche** rechts: das Diagramm auf einem Raster. Unten rechts die

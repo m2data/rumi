@@ -67,7 +67,8 @@ auch einzeln ausführen (`node test/rauch/kanten.js`). Der gemeinsame Start
 - **`anzeige.js`** — Seitenleiste und Kästen: Inhaltsauswahl, Prüfliste
   (Gruppen, Sprung zum Objekt), Objektliste, Kastengeometrie.
 - **`seitenleiste.js`** — Breite der Seitenleiste: Ziehgriff an ihrer Kante,
-  Grenzen, Doppelklick auf die Standardbreite; eine reine
+  Grenzen, Doppelklick auf die Standardbreite; der Inhalt bestimmt die Breite
+  nicht (lange Wörter brechen um, die Leiste springt nicht auf); eine reine
   Ansichtseinstellung, weder Änderung noch Teil der Positionsinformationen.
 - **`elemente.js`** — Quelle und Domäne als eigene Elemente (Einstellungen):
   je Objekt eigene Kästen rechts daneben, gesperrter Inhalt-Eintrag, Ein- und

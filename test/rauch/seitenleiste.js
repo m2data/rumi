@@ -5,7 +5,7 @@
 const {bootApp, makeT} = require('./start');
 
 (async ()=>{
-const {S, api, win, document, dispatch} = await bootApp();
+const {S, api, win, document, dispatch, html} = await bootApp();
 const {t, finish} = makeT();
 
 const griff = document.getElementById('seitenGriff');
@@ -39,6 +39,31 @@ console.log('== Ziehen ==');
   dispatch(griff, 'dblclick');
   t('Doppelklick holt 268 zurück', breite() === '268px', breite());
   t('Diagramm wieder am Ausgangspunkt', S.t.x === x0, x0 + ' → ' + S.t.x);
+}
+
+console.log('== Inhalt bestimmt die Breite nicht ==');
+/* Ein langes Wort ohne Umbruchstelle (URL, Bezeichner_mit_Unterstrichen) zog
+   die Leiste früher bis aufs Mehrfache auf und ließ sie beim nächsten Objekt
+   zurückspringen: als Flex-Element hatte sie min-width:auto, und das längste
+   Wort setzte die Untergrenze. Das Mini-DOM rechnet kein Layout — geprüft wird
+   die Regel am Rohtext, der Bedienweg an der gesetzten Breite. */
+{
+  const regel = (html.match(/(?:^|[}\s])aside\{[^}]*\}/) || [''])[0];
+  t('Leiste hat Mindestbreite 0', /min-width:0[;}]/.test(regel), regel);
+  t('lange Wörter brechen in der Leiste um', /overflow-wrap:anywhere/.test(regel), regel);
+
+  ziehen(268, 300);
+  const x0 = S.t.x;
+  const [a, b] = [...S.graph.byId.values()].filter(n => n.kind === 'object').map(n => n.id);
+  S.graph.byId.get(a).ref.desc = 'Langes_Wort_ohne_Umbruch_'.repeat(20);
+  api.setSelection([a]);
+  const lang = document.getElementById('detailBody').innerHTML.includes('Langes_Wort');
+  t('Beschreibung steht im Detailbereich', lang);
+  t('Breite bleibt beim Gezogenen', breite() === '300px', breite());
+  api.setSelection([b]);
+  t('und auch beim nächsten Objekt', breite() === '300px', breite());
+  t('Diagramm unverschoben', S.t.x === x0, x0 + ' → ' + S.t.x);
+  dispatch(griff, 'dblclick');
 }
 
 console.log('== Nichts gemerkt ==');
