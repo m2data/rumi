@@ -174,14 +174,14 @@ function bestandAnpassen(art){
     if(go.text !== S.yamlText){ S.yamlText = go.text; S.model = buildModel(go.text); }
   } else {
     const H = S.bereiche.hierarchie;
-    let uebersicht = H.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : '');
+    let uebersicht = H.outlineText;
     let qt = quellTextAkt();
     r.umbenannt.forEach((neu, alt)=>{
       ids('komplett', alt, neu);
       uebersicht = uebersichtObjekt(uebersicht, alt, neu);
       qt = quellBoUmbenennen(qt, alt, neu);
     });
-    if(uebersicht !== (H.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : ''))){ H.outlineText = uebersicht; H.outline = null; }
+    if(uebersicht !== H.outlineText){ H.outlineText = uebersicht; H.outline = null; }
     if(qt !== quellTextAkt()) S.quellText = qt;
     S.yamlText = r.text;
     S.model = buildModel(r.text);

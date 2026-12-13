@@ -805,6 +805,25 @@ console.log('== Projektordner: alle Dateien auf einmal laden und speichern ==');
   await api.projektOeffnen();
   t('mehrere, aber nur eine mit Positionen: die wird geladen',
     S.modellName === 'a' && !!S.model.objects.A, S.modellName);
+  // Regression: eine heruntergeladene GO-Datei hieß „x(1).yaml" — die Begleitdateien
+  // unter „x_…" wurden still übergangen, geladen war nur die GO-Datei
+  win.showDirectoryPicker = async ()=> ordnerAttrappe('kopiert', {'x(1).yaml':'BusinessObjects:\n  Apfel:\n    Domain: Obst\n',
+    'x_hier.yaml':'Korb:\n  objekte:\n    - Apfel\n', 'x_pos.json':'{}',
+    'x_quellen.yaml':'SourceTables:\n  S:\n    T:\n      Domain: Obst\n'});
+  await api.projektOeffnen();
+  t('Begleitdateien unter anderem Grundnamen werden zugeordnet',
+    S.modellName === 'x' && S.bereiche.hierarchie.outlineText.includes('Korb') && /T:/.test(S.quellText || ''),
+    S.modellName + ' / ' + S.bereiche.hierarchie.outlineText);
+  t('… und die Meldung nennt die abweichende Datei', /x\(1\)\.yaml/.test(toastText()), toastText());
+  // Regression: ohne _hier.yaml erschien die eingebaute Beispiel-Hierarchie,
+  // sobald das Modell ein Objekt mit gleichem Namen (Kunde) hatte
+  win.showDirectoryPicker = async ()=> ordnerAttrappe('ohneHier', {'k.yaml':'BusinessObjects:\n  Kunde:\n    Domain: D\n'});
+  await api.projektOeffnen();
+  api.setMode('hierarchie');
+  t('ein fremdes Modell ohne Hierarchie bekommt nicht die Beispiel-Hierarchie',
+    S.modellName === 'k' && !/webshop|Bestellung/.test(S.bereiche.hierarchie.outlineText || ''),
+    S.bereiche.hierarchie.outlineText);
+  api.setMode('komplett');
   win.showDirectoryPicker = async ()=> { const e = new Error('abbruch'); e.name = 'AbortError'; throw e; };
   const a = S.yamlText;
   await api.projektOeffnen();

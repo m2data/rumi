@@ -1802,15 +1802,14 @@ function waisenFrage(namen){
 }
 
 /* Wie das Löschen in der Pflege: der Block samt eingehender Beziehungen und
-   der Eintrag in der Hierarchie. Ist die Übersicht noch die mitgelieferte,
-   wird sie dabei übernommen — sonst stünden die Objekte dort weiter. */
+   der Eintrag in der Hierarchie. */
 function waisenLoeschen(namen){
   let text = S.yamlText;
   namen.forEach(n => { text = goObjektLoeschen(text, n) ?? text; });
   S.yamlText = text;
   S.model = buildModel(text);
   const H = S.bereiche.hierarchie;
-  const roh = H.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : '');
+  const roh = H.outlineText;
   const neu = namen.reduce((t, n)=> uebersichtObjekt(t, n, null), roh);
   if(neu !== roh){ H.outlineText = neu; H.outline = null; }
 }
@@ -1911,6 +1910,9 @@ wrap.addEventListener('drop', e=>{
   f.text().then(t => loadYaml(swEinlesen(t, 'go', null), f.name));
 });
 
+/* Eingebettet steht das Beispielmodell ohne Leerraum am Ende und mit LF */
+const istBeispielmodell = text => typeof DEFAULT_YAML !== 'undefined' && typeof DEFAULT_UEBERSICHT !== 'undefined'
+  && String(text).replace(/\r\n?/g, '\n').trimEnd() === DEFAULT_YAML.trimEnd();
 async function loadYaml(text, name, preset){
   try{
     const model = buildModel(text);
@@ -1936,6 +1938,11 @@ async function loadYaml(text, name, preset){
       if(preset.quellFileName) S.quellFileName = preset.quellFileName;
     }
     if(preset) adoptLayoutFile(preset);
+    // Die mitgelieferte Übersicht gehört nur zum mitgelieferten Beispielmodell.
+    // Ein anderes Modell ohne Hierarchie beginnt leer — sonst erschiene sie, sobald
+    // es ein gleichnamiges Objekt (Kunde) hat, wie eine eigene, alte Hierarchie.
+    if(!S.bereiche.hierarchie.outlineText && istBeispielmodell(text))
+      S.bereiche.hierarchie.outlineText = DEFAULT_UEBERSICHT;
     einstellungenAnwenden(!(preset && preset.zusatzfelder));   // vor resetHistory: kein ungesicherter Start
     quellModellBauen();
     modellNameFeld.value = S.modellName;
@@ -2086,7 +2093,15 @@ async function projektLaden(dateien, ordnerName){
     toast('Mehrere Geschäftsobjekt-Dateien im Ordner: ' + kand.join(', ') + ' — nichts geladen', 6000);
     return false;
   }
-  const goName = kand[0], b = ohneEndung(goName);
+  const goName = kand[0];
+  let b = ohneEndung(goName);
+  // Heißt die GO-Datei anders als ihre Begleitdateien (etwa „x(1).yaml" nach einem
+  // Download neben „x_hier.yaml"), gehören diese dazu — wenn es nur einen solchen Namen gibt
+  const begleitGrund = n => { const o = ohneEndung(n), z = PROJEKT_ZUSATZ.find(z => o.endsWith(z));
+    return z && /\.(ya?ml|json)$/i.test(n) ? o.slice(0, -z.length) : null; };
+  const gruende = new Set([...nachName.keys()].map(begleitGrund).filter(g => g !== null));
+  const abweichend = !gruende.has(b) && gruende.size === 1;
+  if(abweichend) b = [...gruende][0];
   const lies = async n => nachName.has(n) ? nachName.get(n).text() : null;
   const go = await lies(goName);
   const hier = await lies(b + '_hier.yaml'), posText = await lies(b + '_pos.json');
@@ -2109,7 +2124,8 @@ async function projektLaden(dateien, ordnerName){
   const dabei = [[hier, '_hier'], [posText, '_pos'], [quell, '_quellen'], [quellhier, '_quellhier']]
     .filter(([t]) => t !== null).map(([, z]) => z);
   toast(`Projekt ${ordnerName || b}: ${Object.keys(S.model.objects).length} Objekte`
-    + (dabei.length ? ' · ' + dabei.join(', ') : ''), 4000);
+    + (dabei.length ? ' · ' + dabei.join(', ') : '')
+    + (abweichend ? ` · Geschäftsobjekte aus ${goName}, Modellname ${b}` : ''), abweichend ? 8000 : 4000);
   return true;
 }
 
@@ -2246,12 +2262,11 @@ async function boot(){
   // erklärt das Modell, die Komplettansicht zeigt es nur. Erst NACH dem Laden,
   // denn die Übersicht entsteht aus dem fertigen Modell.
   //
-  // Nur wenn sie dazu passt: zu einem fremden Modell fällt die Übersicht auf
-  // die mitgelieferte zurück, deren Objekte es dort nicht gibt — das Diagramm
-  // wäre leer. Geprüft wird an einer Probe, die nichts am Zustand ändert;
-  // erst setMode() legt Übersicht und Auswahl wirklich an.
+  // Nur wenn es eine gibt und sie dazu passt — sonst wäre das Diagramm leer.
+  // Geprüft wird an einer Probe, die nichts am Zustand ändert; erst setMode()
+  // legt Übersicht und Auswahl wirklich an.
   if(S.model){
-    const roh = S.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : '');
+    const roh = S.outlineText;
     const oben = buildOutline(roh, S.model).roots[0];
     if(oben && oben.objekte.some(o => S.model.objects[o])) setMode('hierarchie');
   }

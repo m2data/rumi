@@ -715,8 +715,9 @@ console.log('== Delta Quelltabellen ergänzt und aktualisiert ==');
   api.undo();
   await fuettern('quellDeltaInput', 'leer.yaml', 'SourceTables:\n  Webshop:\n    Kunde:\n      attributes: []\n');
   t('leere attributes zählen als keine', spaltenText() === kundeSpalten.join(','), spaltenText());
-  api.undo();
-  t('… beides rückgängig', S.quellText === vorher, S.quellText.slice(0, 300));
+  // Das leere Delta ändert nichts und legt darum keinen Schritt an, den ein
+  // Rückgängig zurücknehmen müsste
+  t('… und ändern nichts', S.quellText === vorher, S.quellText.slice(0, 300));
 
   const nachUndo = S.quellText;
   await fuettern('quellDeltaInput', 'kaputt.yaml', 'BusinessObjects:\n  X:\n    Domain: D\n');

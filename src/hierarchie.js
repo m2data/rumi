@@ -226,7 +226,7 @@ function parseOutline(){
     S.outline.roots.unshift(quellsystemKnoten(aktModell()));
     if(S.hierOpen) return;
   } else {
-    if(!S.outlineText) S.outlineText = (typeof DEFAULT_UEBERSICHT !== 'undefined') ? DEFAULT_UEBERSICHT : '';
+    // Die mitgelieferte Übersicht setzt loadYaml, nur zum Beispielmodell
     S.outline = buildOutline(S.outlineText, aktModell());
   }
   // Ordner anfangs aufgeklappt
@@ -381,7 +381,9 @@ function selectDiagram(id){
   renderOutlineDesc();
   syncEinstMenu();                       // die Haken „Als eigenes Element" gelten je Diagramm
   const node = id && S.outline ? outlineFind(S.outline.roots, id) : null;
-  if(node) showDiagram(node);
+  // Ohne Diagramm (leere Hierarchie) eine leere Fläche — sonst bliebe das
+  // Bild des vorigen Bereichs samt Auswahl und Löschmodus stehen
+  showDiagram(node || {id: null, objekte: []});
   if(sauber) gesichert = verlaufsStand();
 }
 
