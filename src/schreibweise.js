@@ -154,6 +154,32 @@ function swEinlesen(text, art, bestand){
   return namenUmschreiben(text, art, {objekt: f('objekt'), attr: f('attr'), rel: f('rel'), bo: f('bo')}).text;
 }
 
+/* Eine Diagrammdatei vor dem Laden: jeder Eintrag, den das Modell des
+   Bereichs nicht genau so kennt, bekommt den Namen, unter dem es ihn kennt —
+   ohne Groß/Klein, wenn das nicht zählt, sonst in der eingestellten
+   Schreibweise. Ein Eintrag ohne System (nur die Tabelle) bleibt: den löst
+   buildOutline über die Tabelle auf. */
+function swDiagrammeEinlesen(text, art){
+  const quelle = art === 'quelle';
+  const modell = quelle ? S.quellModell : S.model;
+  if(!modell) return text;
+  const sw = S.schreibweisen, eigen = quelle ? sw.quelle : sw.go;
+  const objs = modell.objects;
+  const idx = new Map();
+  Object.keys(objs).forEach(n => { const k = swKlein(n); idx.set(k, idx.has(k) ? null : n); });   // null: mehrdeutig
+  const namen = new Set();
+  const sammle = knoten => knoten.forEach(k => { k.objekte.forEach(o => namen.add(o)); sammle(k.kinder); });
+  sammle(buildOutline(text, null).roots);
+  let t = text;
+  namen.forEach(alt=>{
+    if(objs[alt] || (quelle && !alt.includes('.'))) return;
+    let neu = !sw.unterscheiden ? idx.get(swKlein(alt)) : null;
+    if(!neu && eigen){ const z = quelle ? swTabelle(alt, eigen) : swName(alt, eigen); if(objs[z]) neu = z; }
+    if(neu) t = uebersichtObjekt(t, alt, neu);
+  });
+  return t;
+}
+
 /* Den Bestand eines Bereichs in seine Schreibweise bringen — samt allem, was
    an den Namen hängt: Lagen und Kantenzüge, Diagramme, bei Geschäftsobjekten
    die Zuordnung der Quelltabellen (business_object), bei Quelltabellen die

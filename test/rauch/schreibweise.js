@@ -223,6 +223,47 @@ console.log('== Schreibweise und Kunde = KUNDE zugleich ==');
     && n.rels[0].name === 'Gehört_Zu', n && JSON.stringify({a: attrs(n), ref: n.attrs[0].ref, r: n.rels}));
 }
 
+/* Gemeldet: eine Diagrammdatei der Quelltabellen lud mit „geladen", das
+   Diagramm blieb aber leer — die Tabellen standen in der Schreibweise
+   „Jedes Wort groß" (Accountbase), die Datei nannte AccountBase. Die Namen
+   werden darum beim Einlesen angeglichen wie die der Tabellen selbst. */
+const sichtbar = ()=> S.graph.nodes.filter(n => !n.hidden).map(n => n.id).sort().join(',');
+console.log('== Diagramme der Quelltabellen: Kunde = KUNDE ==');
+{
+  await frisch();
+  api.schreibweisenSetzen({unterscheiden:false, quelle:'wort'});
+  api.loadQuellDiagramme('Test:\n  tabellen:\n    - Webshop.KUNDE\n    - AUFTRAG\n    - Webshop.Gibtsnicht\n');
+  t('die Meldung nennt die unbekannte Tabelle', /1 Hinweis/.test($('toast').textContent), $('toast').textContent);
+  api.setMode('quellen');
+  api.selectDiagram('Test');
+  t('beide Tabellen erscheinen im Diagramm', sichtbar() === 'o:Webshop.Auftrag,o:Webshop.Kunde', sichtbar());
+  t('der Diagrammtext nennt die Namen des Bestands',
+    /- Webshop\.Kunde\n/.test(S.bereiche.quellen.outlineText) && !/KUNDE/.test(S.bereiche.quellen.outlineText),
+    S.bereiche.quellen.outlineText);
+}
+
+console.log('== Diagramme der Quelltabellen: in der eingestellten Schreibweise ==');
+{
+  await frisch();
+  api.schreibweisenSetzen({quelle:'klein'});
+  S.quellPflegeAn = true;
+  api.bestandAnpassen('quelle');
+  api.loadQuellDiagramme('Test:\n  tabellen:\n    - Webshop.KUNDE\n');
+  api.setMode('quellen');
+  api.selectDiagram('Test');
+  t('Webshop.KUNDE findet Webshop.kunde, auch wenn Groß/Klein zählt', sichtbar() === 'o:Webshop.kunde', sichtbar());
+}
+
+console.log('== Hierarchie der Geschäftsobjekte: Kunde = KUNDE ==');
+{
+  await frisch();
+  api.schreibweisenSetzen({unterscheiden:false});
+  api.loadUebersicht('Thema:\n  objekte:\n    - KUNDE\n');
+  api.setMode('hierarchie');
+  api.selectDiagram('Thema');
+  t('KUNDE erscheint als Kunde', sichtbar() === 'o:Kunde', sichtbar());
+}
+
 console.log('== Schreibweisen kosten beim Delta kaum Zeit ==');
 {
   /* Gemeldet: Delta Quelltabellen dauerte mit Schreibweise „wort" und

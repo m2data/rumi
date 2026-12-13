@@ -502,8 +502,13 @@ bleibt immer, wie es ist.
   oder eines gesicherten Stands), mit allen Verweisen darauf. Die Schreibweise
   der Geschäftsobjekte gilt auch für `business_object` eingelesener
   Quelltabellen und für alles, was die Übernahme an Geschäftsobjekten anlegt.
-  Beides zusammen: erst wird die Datei in die Schreibweise gebracht, dann —
-  wenn nicht unterschieden wird — an den Bestand angeglichen.
+  Beides zusammen: was der Bestand kennt, behält — wenn nicht unterschieden
+  wird — dessen Schreibweise, alles Neue bekommt die eingestellte.
+- **Diagrammdateien** (Hierarchiebeschreibung, Quelltabellen-Diagramme)
+  folgen beim Laden denselben Regeln: ein Eintrag `Dynamics.AccountBase`
+  findet die Tabelle `Dynamics.Accountbase`, ohne Groß/Klein oder in der
+  eingestellten Schreibweise, und steht danach so im Diagramm. Tabellen, die
+  es auch so nicht gibt, nennt die Meldung beim Laden als Hinweise.
 - **Bestand in die Schreibweise bringen**: „Quelltabellen anpassen" bzw.
   „Geschäftsobjekte anpassen" schreibt die schon geladenen Namen um. Dazu muss
   „… bearbeiten" für den Bereich eingeschaltet sein. Mit umgeschrieben werden

@@ -1728,6 +1728,7 @@ $('layoutInput').addEventListener('change', e=>{
 function loadUebersicht(text){
   const fehler = diagrammDateiFehler(text);
   if(fehler){ toast('Hierarchiebeschreibung nicht geladen: ' + fehler, 6000); return; }
+  text = swDiagrammeEinlesen(text, 'go');
   const H = S.bereiche.hierarchie = Object.assign(neuerBaum(), {outlineText: text});
   imBereich('hierarchie', parseOutline);
   writeStore();
@@ -1873,10 +1874,13 @@ function loadQuellDelta(text){
 function loadQuellDiagramme(text){
   const fehler = diagrammDateiFehler(text);
   if(fehler){ toast('Quelltabellen-Diagramme nicht geladen: ' + fehler, 6000); return; }
+  text = swDiagrammeEinlesen(text, 'quelle');
   S.bereiche.quellen = Object.assign(neuerBaum(), {outlineText: text});
   writeStore();
   if(S.mode === 'quellen') setMode('quellen');
-  toast('Quelltabellen-Diagramme geladen');
+  // Wie bei der Hierarchie: unbekannte Tabellen nennt die Meldung, statt still zu fehlen
+  const bad = buildOutline(text, S.quellModell).messages.filter(m => m.level !== 'info').length;
+  toast(bad ? `Quelltabellen-Diagramme geladen · ${bad} Hinweise` : 'Quelltabellen-Diagramme geladen');
 }
 
 $('quellInput').addEventListener('change', e=>{

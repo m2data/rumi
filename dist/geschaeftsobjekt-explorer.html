@@ -6223,6 +6223,9 @@ function buildOutline(text, model){
   const known = model && model.objects ? new Set(Object.keys(model.objects)) : null;
   const tabellen = known ? Object.values(model.objects).filter(o => o.tabelle) : null;   // leer bei Geschäftsobjekten
   const TRENNER = '›';                       // › im Pfad, wie edgeKey es nutzt
+  // Zählt Groß/Klein nicht (Schreibweisen), findet ein Eintrag ohne System seine Tabelle auch so
+  const ohneGK = !!(S.schreibweisen && S.schreibweisen.unterscheiden === false);
+  const gleich = (a, b)=> ohneGK ? String(a).toLowerCase() === String(b).toLowerCase() : a === b;
 
   function node(name, raw, pfad){
     const def = (raw && typeof raw === 'object') ? raw : {};
@@ -6232,14 +6235,14 @@ function buildOutline(text, model){
     // vom 2026-10-07) gilt, wenn genau eine Tabelle so heißt.
     const objekte = liste.filter(Boolean).map(String).map(o=>{
       if(!known || known.has(o) || !tabellen) return o;
-      const treffer = tabellen.filter(t => t.tabelle === o);
+      const treffer = tabellen.filter(t => gleich(t.tabelle, o));
       if(treffer.length === 1) return treffer[0].name;
       if(treffer.length > 1) messages.push({level:'warn', title:`${name}: Tabelle „${o}“ mehrdeutig`,
         body:`„${o}“ gibt es in ${treffer.map(t => t.system).join(', ')}. Im Diagramm mit Quellsystem angeben, etwa „${treffer[0].name}“.`});
       return o;
     });
     if(known) objekte.forEach(o=>{
-      if(tabellen && tabellen.some(t => t.tabelle === o) && !known.has(o)) return;   // schon als mehrdeutig gemeldet
+      if(tabellen && tabellen.some(t => gleich(t.tabelle, o)) && !known.has(o)) return;   // schon als mehrdeutig gemeldet
       if(!known.has(o)) messages.push({level:'warn', title:`${name}: Objekt „${o}“ unbekannt`,
         body:`„${o}“ ist im Modell nicht definiert und erscheint im Diagramm nicht.`});
     });
@@ -8517,6 +8520,32 @@ function swEinlesen(text, art, bestand){
   return namenUmschreiben(text, art, {objekt: f('objekt'), attr: f('attr'), rel: f('rel'), bo: f('bo')}).text;
 }
 
+/* Eine Diagrammdatei vor dem Laden: jeder Eintrag, den das Modell des
+   Bereichs nicht genau so kennt, bekommt den Namen, unter dem es ihn kennt —
+   ohne Groß/Klein, wenn das nicht zählt, sonst in der eingestellten
+   Schreibweise. Ein Eintrag ohne System (nur die Tabelle) bleibt: den löst
+   buildOutline über die Tabelle auf. */
+function swDiagrammeEinlesen(text, art){
+  const quelle = art === 'quelle';
+  const modell = quelle ? S.quellModell : S.model;
+  if(!modell) return text;
+  const sw = S.schreibweisen, eigen = quelle ? sw.quelle : sw.go;
+  const objs = modell.objects;
+  const idx = new Map();
+  Object.keys(objs).forEach(n => { const k = swKlein(n); idx.set(k, idx.has(k) ? null : n); });   // null: mehrdeutig
+  const namen = new Set();
+  const sammle = knoten => knoten.forEach(k => { k.objekte.forEach(o => namen.add(o)); sammle(k.kinder); });
+  sammle(buildOutline(text, null).roots);
+  let t = text;
+  namen.forEach(alt=>{
+    if(objs[alt] || (quelle && !alt.includes('.'))) return;
+    let neu = !sw.unterscheiden ? idx.get(swKlein(alt)) : null;
+    if(!neu && eigen){ const z = quelle ? swTabelle(alt, eigen) : swName(alt, eigen); if(objs[z]) neu = z; }
+    if(neu) t = uebersichtObjekt(t, alt, neu);
+  });
+  return t;
+}
+
 /* Den Bestand eines Bereichs in seine Schreibweise bringen — samt allem, was
    an den Namen hängt: Lagen und Kantenzüge, Diagramme, bei Geschäftsobjekten
    die Zuordnung der Quelltabellen (business_object), bei Quelltabellen die
@@ -10478,6 +10507,7 @@ $('layoutInput').addEventListener('change', e=>{
 function loadUebersicht(text){
   const fehler = diagrammDateiFehler(text);
   if(fehler){ toast('Hierarchiebeschreibung nicht geladen: ' + fehler, 6000); return; }
+  text = swDiagrammeEinlesen(text, 'go');
   const H = S.bereiche.hierarchie = Object.assign(neuerBaum(), {outlineText: text});
   imBereich('hierarchie', parseOutline);
   writeStore();
@@ -10623,10 +10653,13 @@ function loadQuellDelta(text){
 function loadQuellDiagramme(text){
   const fehler = diagrammDateiFehler(text);
   if(fehler){ toast('Quelltabellen-Diagramme nicht geladen: ' + fehler, 6000); return; }
+  text = swDiagrammeEinlesen(text, 'quelle');
   S.bereiche.quellen = Object.assign(neuerBaum(), {outlineText: text});
   writeStore();
   if(S.mode === 'quellen') setMode('quellen');
-  toast('Quelltabellen-Diagramme geladen');
+  // Wie bei der Hierarchie: unbekannte Tabellen nennt die Meldung, statt still zu fehlen
+  const bad = buildOutline(text, S.quellModell).messages.filter(m => m.level !== 'info').length;
+  toast(bad ? `Quelltabellen-Diagramme geladen · ${bad} Hinweise` : 'Quelltabellen-Diagramme geladen');
 }
 
 $('quellInput').addEventListener('change', e=>{
