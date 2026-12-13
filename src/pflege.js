@@ -886,7 +886,7 @@ function loeschFrage(namen){
     const go = herkunftEntwuerfe(namen).map(x => x.alt.name);
     if(go.length) s += ` An ${go.length} Geschäftsobjekt(en) werden Herkunft und Quellsystem daraus entfernt: ${namenKurz(go)}; die Objekte bleiben stehen.`;
   } else if(S.quellenAn && S.quellModell){
-    const zu = new Set(zuordnungFortschreiben(S.quellModell.objects).zu.values());
+    const zu = new Set(zuordnung(S.quellModell.objects).values());
     const wieder = namen.filter(n => zu.has(n));
     if(wieder.length) s += ` Quelltabellen sind weiter zugeordnet — die nächste Übernahme legt wieder an: ${namenKurz(wieder)}.`;
   }

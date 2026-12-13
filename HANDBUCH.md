@@ -774,10 +774,16 @@ den Tabellen mit; wird es gelöscht, bleibt die Zuordnung stehen — die nächst
 
 **Geschäftsobjekte übernehmen.** Aus den Tabellen entstehen die
 Geschäftsobjekte, die sie unter `business_object` nennen. Die Übernahme läuft
-**beim Laden einer Quelltabellen-Datei** und über **„Datei & Export →
-Geschäftsobjekte übernehmen"**; sie ist ein Schritt im Verlauf (Strg+Z), ändert
-sich nichts, entsteht keiner. Der Schalter „Geschäftsobjekte bearbeiten" wird
-dafür nicht gebraucht. Je Tabelle mit Zuordnung:
+**beim Laden einer Quelltabellen-Datei** (auch eines Deltas) und über
+**„Datei & Export → Geschäftsobjekte übernehmen"**; abgeglichen werden dabei
+**nur Tabellen mit `business_object`**. Die übrigen übernimmt der eigene
+Menüpunkt **„Datei & Export → Quelltabellen als Geschäftsobjekte
+übernehmen"**: jede Tabelle ohne Angabe wird Geschäftsobjekt unter ihrem
+Tabellennamen ohne System (`Webshop.Lager` → `Lager`, gleichnamige Tabellen
+verschiedener Systeme in einem Objekt); Tabellen mit Angabe fasst er nicht an.
+Beide sind je ein Schritt im Verlauf (Strg+Z), ändert sich nichts, entsteht
+keiner. Der Schalter „Geschäftsobjekte bearbeiten" wird dafür nicht gebraucht.
+Je übernommener Tabelle:
 
 | | Objekt fehlt → **anlegen** | Objekt vorhanden → **aktualisieren** |
 | --- | --- | --- |
@@ -795,21 +801,19 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
   gleichem Ziel und gleichem Namen, kommt keine zweite dazu, nur ihre Herkunft:
   `Relation_Sources` nennt dann `Webshop.Bestellung→Webshop.Position` und
   `Roadshow.Bestellung_VRS→Roadshow.Position_VRS`.
-- **Ziel ohne Geschäftsobjekt:** Zeigt eine Beziehung einer Tabelle **mit**
-  `business_object` auf eine Tabelle ohne, wird diese ihrem eigenen Namen
-  zugeordnet (`Webshop.Lager` → Geschäftsobjekt `Lager`) und wie jede andere
-  übernommen; gibt es das Objekt schon, wird es ergänzt. Die Zuordnung wird
-  nicht in die Tabellen-YAML geschrieben, jeder Lauf leitet sie neu ab. Es
-  bleibt bei dieser einen Stufe: zeigt Lager weiter auf Regal, wird Regal
-  nicht übernommen, denn Lager hat selbst kein `business_object`. Die
-  Rückmeldung nennt die so angelegten Objekte, und der Reiter „Prüfung" zeigt
-  sie als Info „aus Beziehungsziel angelegt" — bis zur nächsten Übernahme
-  oder bis ein anderes Modell geladen wird; das steht in keinen Daten.
-- **Tabelle ohne Geschäftsobjekt:** Eine Tabelle, die weder
-  `business_object` hat noch auf diese Weise Ziel ist, wird nicht übernommen
-  — gleich ob sie mit der Datei oder einem Delta kam. Die Prüfung der
-  Geschäftsobjekte meldet sie als Hinweis „Quelltabelle ohne
-  Geschäftsobjekt", bis sie eine Angabe bekommt.
+- **Ziel außerhalb des Laufs:** Zeigt eine Beziehung auf eine Tabelle, die
+  der Lauf nicht abgleicht (bei „Geschäftsobjekte übernehmen" eine ohne
+  `business_object`, beim anderen Menüpunkt eine mit), wird sie nur
+  übernommen, wenn ein Geschäftsobjekt die Zieltabelle schon unter
+  `Table_Sources` führt; sonst zählt die Rückmeldung sie als „ohne Ziel", und
+  ein `references` darauf bleibt leer. Der nächste Lauf des anderen
+  Menüpunkts verbindet sie dann. Die Herkunft aus Tabellen außerhalb des
+  Laufs bleibt unangetastet.
+- **Tabelle ohne Geschäftsobjekt:** Eine Tabelle ohne `business_object`,
+  die kein Geschäftsobjekt unter `Table_Sources` führt, meldet die Prüfung
+  der Geschäftsobjekte als Hinweis „Quelltabelle ohne Geschäftsobjekt" — bis
+  sie eine Angabe bekommt oder „Quelltabellen als Geschäftsobjekte
+  übernehmen" sie übernommen hat.
 - **Attribute:** Jedes Attribut jeder Tabelle kommt ins Objekt. **Gleichnamige
   werden eins** — gleicher Name wie das Attribut am Objekt oder wie eine Spalte
   in dessen `attribut_sources` (so findet auch ein umbenanntes Attribut neue
@@ -1319,8 +1323,8 @@ und `Roadshow.Bestellung` sind zwei Tabellen.
   (Hinweis, nur in der älteren Form möglich), **Quellsystem widersprüchlich**
   (Hinweis: `source_system:` passt nicht zum Abschnitt — es gilt der
   Abschnitt) und **ohne Geschäftsobjekt** (Info; in der Prüfung der
-  Geschäftsobjekte als Hinweis „Quelltabelle ohne Geschäftsobjekt", sofern
-  die Tabelle auch nicht als Beziehungsziel zugeordnet wird). Nennt `business_object` ein
+  Geschäftsobjekte als Hinweis „Quelltabelle ohne Geschäftsobjekt", solange
+  kein Geschäftsobjekt sie unter `Table_Sources` führt). Nennt `business_object` ein
   Objekt, das es nicht gibt, ist das kein Befund: die Übernahme legt es an
   (Kapitel 17).
 

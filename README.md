@@ -73,10 +73,10 @@ Zur Bedienung siehe das [Benutzerhandbuch](HANDBUCH.md); diese Seite gibt den
   zugeordneten Geschäftsobjekte bzw. werden ergänzt — Domäne, Beschreibung
   (keine gleiche doppelt), Beziehungen, Attribute (gleichnamige werden eins,
   Primärschlüssel werden Business Keys), eingeschaltete Zusatzfelder — mit
-  Herkunft in `Table_Sources`, `Relation_Sources` und `attribut_sources`. Ein
-  direktes Beziehungsziel einer zugeordneten Tabelle bekommt ein
-  Geschäftsobjekt; jede andere Tabelle ohne `business_object` wird nicht
-  übernommen, sondern in der Prüfung gemeldet. Der Dialog „Attribute
+  Herkunft in `Table_Sources`, `Relation_Sources` und `attribut_sources`. Dabei
+  zählen nur Tabellen mit `business_object`; die übrigen übernimmt
+  „Quelltabellen als Geschäftsobjekte übernehmen" unter ihrem Tabellennamen,
+  bis dahin meldet die Prüfung sie. Der Dialog „Attribute
   zusammenführen …“ vereint, trennt und benennt Attribute am Objekt um.
   Siehe
   [Handbuch, Kapitel 17](HANDBUCH.md#17-quelltabellen).

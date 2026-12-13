@@ -2,9 +2,10 @@
    einer Quelltabellen-Datei und über „Datei & Export → Geschäftsobjekte
    übernehmen" werden fehlende Objekte angelegt und vorhandene ergänzt, samt
    Herkunft (Table_Sources, Relation_Sources, attribut_sources). Business Keys
-   kommen aus den Primärschlüsseln der Tabellen; ein Beziehungsziel ohne
-   Geschäftsobjekt bekommt eins. Dazu Domain als Liste in Modell, Oberfläche
-   und Pflege. */
+   kommen aus den Primärschlüsseln der Tabellen. Übernommen werden nur
+   Tabellen mit business_object; die übrigen übernimmt „Quelltabellen als
+   Geschäftsobjekte übernehmen" unter ihrem Tabellennamen. Dazu Domain als
+   Liste in Modell, Oberfläche und Pflege. */
 const {bootApp, makeT} = require('./start');
 
 (async ()=>{
@@ -140,8 +141,8 @@ console.log('== Laden legt an und ergänzt ==');
 const vorherGO = S.yamlText, vorherTab = S.quellText;
 await fuettern('quellInput', 'tabellen.yaml', TAB);
 {
-  t('die Rückmeldung zählt und nennt die Ziel-Objekte',
-    /Übernahme: 2 angelegt, 2 aktualisiert, 0 unverändert, 1 aus Beziehungsziel angelegt: Lager, 1 Beziehung\(en\) ohne Ziel$/.test($('toast').textContent),
+  t('die Rückmeldung zählt; Beziehungen auf Tabellen ohne Angabe sind ohne Ziel',
+    /Übernahme: 1 angelegt, 1 aktualisiert, 0 unverändert, 2 Beziehung\(en\) ohne Ziel$/.test($('toast').textContent),
     $('toast').textContent);
   const A = S.model.objects.Auftrag;
   t('Auftrag ist angelegt', !!A);
@@ -157,15 +158,15 @@ await fuettern('quellInput', 'tabellen.yaml', TAB);
   t('ein anderes Attribut der zweiten Tabelle kommt als eigenes dazu',
     quellen((A.attrs.find(a => a.name === 'Extra') || {}).quellen) === 'Roadshow.Auftrag_RS.Extra');
   t('references auf das Geschäftsobjekt umgesetzt', A.attrs[1].ref === 'Kunde.KundeID');
-  t('auch auf ein aus dem Ziel angelegtes', A.attrs[2].ref === 'Lager.LagerID', A.attrs[2].ref);
+  t('auf eine Tabelle ohne Geschäftsobjekt bleibt references leer', !A.attrs[2].ref, JSON.stringify(A.attrs[2]));
   t('PK und Typ bleiben', A.attrs[0].pk && A.attrs[0].type === 'int');
   const kunde = A.rels.find(r => r.to === 'Kunde');
   t('die Beziehung zeigt aufs Geschäftsobjekt, Name und Kardinalität bleiben',
     kunde && kunde.name === 'gehört zu' && kunde.from === 'zero_or_many' && kunde.toCard === 'exactly_one', JSON.stringify(A.rels));
   t('die gleiche Beziehung der zweiten Tabelle kommt nicht doppelt, nur ihre Herkunft',
     quellen(kunde.quellen) === 'Webshop.Auftrag→Webshop.Kunde,Roadshow.Auftrag_RS→Webshop.Kunde', quellen(kunde.quellen));
-  t('die Beziehung zum Ziel ohne Zuordnung wird übernommen',
-    A.rels.some(r => r.to === 'Lager' && quellen(r.quellen) === 'Webshop.Auftrag→Webshop.Lager'));
+  t('die Beziehung zum Ziel ohne Zuordnung wird nicht übernommen',
+    !A.rels.some(r => r.to === 'Lager' || r.to === 'Produkt'), JSON.stringify(A.rels));
   t('Table_Sources nennt beide Tabellen', A.tabQuellen.join(',') === 'Webshop.Auftrag,Roadshow.Auftrag_RS');
   t('die Quellen nennen beide Quellsysteme', A.sources.join(',') === 'Webshop,Roadshow', A.sources.join(','));
   t('… und stehen in der YAML', /\n    (sources|source_systems):\n    - Webshop\n    - Roadshow\n/.test(block('Auftrag')), block('Auftrag'));
@@ -194,31 +195,20 @@ await fuettern('quellInput', 'tabellen.yaml', TAB);
     JSON.stringify(S.model.objects.Produkt.extra));
   t('Kunde: Table_Sources', K.tabQuellen.join(',') === 'Webshop.Kunde,Roadshow.Kunde_RS');
 
-  const L = S.model.objects.Lager, R = S.model.objects.Regal, P = S.model.objects.Produkt;
-  t('Lager aus dem Beziehungsziel angelegt, voll übernommen',
-    L && L.domains.join(',') === 'Logistik' && L.desc === 'Ein Lager.\n--->aus Webshop.Lager kopiert'
-    && L.keys.join(',') === 'LagerID' && L.tabQuellen.join(',') === 'Webshop.Lager', JSON.stringify(L));
-  t('keine Kette: Regal nicht, seine Quelle Lager hat kein eigenes business_object',
-    !R && !L.rels.some(r => r.to === 'Regal'), Object.keys(S.model.objects).join(','));
-  t('ein Ziel, das es als Geschäftsobjekt schon gibt, wird ergänzt',
-    P.tabQuellen.join(',') === 'Webshop.Produkt' && P.keys.join(',') === 'ProduktID', JSON.stringify(P));
-  t('eine vorhandene Quelle bleibt vorn, das Quellsystem kommt dazu', P.sources.join(',') === 'Altsystem,Webshop', P.sources.join(','));
-  t('Lager: Quellsystem auch beim aus dem Ziel angelegten', L.sources.join(',') === 'Webshop', L.sources.join(','));
-
-  t('die Tabellen-YAML bleibt unverändert, die Zuordnung der Ziele wird jedes Mal abgeleitet',
-    S.quellText === TAB && !S.quellModell.objects['Webshop.Lager'].bo, S.quellText);
+  const P = S.model.objects.Produkt;
+  t('Tabellen ohne business_object legen nichts an, auch als Beziehungsziel nicht',
+    !S.model.objects.Lager && !S.model.objects.Regal, Object.keys(S.model.objects).join(','));
+  t('… und ergänzen kein vorhandenes Objekt gleichen Namens',
+    !P.tabQuellen.length && P.sources.join(',') === 'Altsystem' && !P.keys.length, JSON.stringify(P));
+  t('die Tabellen-YAML bleibt unverändert', S.quellText === TAB, S.quellText);
 
   const msg = $('msgList').innerHTML;
-  t('die Prüfung meldet die aus Zielen angelegten', /Lager: aus Beziehungsziel angelegt|aus Beziehungsziel angelegt/.test(msg)
-    && $('msgList').querySelector('[data-msgobj="Lager"]'), msg.slice(0, 300));
-  const ohneGo = msg.match(/Hinweis<\/strong><span class="mlink">[^<]*: Quelltabelle ohne Geschäftsobjekt/g) || [];
-  t('Regal ohne Angabe ist ein Hinweis in der Prüfung, die zugeordneten nicht',
-    ohneGo.length === 1 && ohneGo[0].endsWith('Webshop.Regal: Quelltabelle ohne Geschäftsobjekt'), ohneGo.join('|'));
-  klick($('msgList').querySelector('.mgh') || $('msgList').querySelector('[data-msgobj="Lager"]'));
-  klick($('msgList').querySelector('[data-msgobj="Lager"]'));
-  t('ein Klick springt zum Objekt', S.selected === 'o:Lager', S.selected);
-  t('Produkt (gab es schon) wird dort nicht gemeldet', S.uebernahmeMeldungen.map(m => m.obj).join(',') === 'Lager'
-    && !/Produkt: aus Beziehungsziel/.test(msg), S.uebernahmeMeldungen.map(m => m.obj).join(','));
+  t('keine Info „aus Beziehungsziel angelegt" mehr', !/aus Beziehungsziel angelegt/.test(msg));
+  const gruppe = [...$('msgList').querySelectorAll('.mgroup')].find(g => /Quelltabelle ohne Geschäftsobjekt/.test(g.querySelector('.mgt').textContent));
+  const ohneGo = gruppe ? [...gruppe.querySelectorAll('.mgi-obj')].map(x => x.textContent).sort().join(',') : '';
+  t('die Tabellen ohne Angabe sind Hinweise in der Prüfung, die zugeordneten nicht',
+    ohneGo === 'Webshop.Lager,Webshop.Produkt,Webshop.Regal', ohneGo);
+  t('… und nennen den Menüpunkt, der sie übernimmt', /Quelltabellen als Geschäftsobjekte übernehmen/.test($('msgList').textContent));
 
   const kb = block('Kunde');
   t('der Kommentar vor dem Objekt bleibt', /# Stammdaten/.test(S.yamlText));
@@ -232,15 +222,57 @@ console.log('== Wiederholen ändert nichts ==');
 {
   const vorher = S.yamlText, vorherQ = S.quellText;
   klick(akt('uebernehmen'));
-  t('Rückmeldung: nichts zu tun, alle unverändert', /Übernahme: 0 angelegt, 0 aktualisiert, 4 unverändert, 1 Beziehung\(en\) ohne Ziel$/.test($('toast').textContent), $('toast').textContent);
+  t('Rückmeldung: nichts zu tun, alle unverändert', /Übernahme: 0 angelegt, 0 aktualisiert, 2 unverändert, 2 Beziehung\(en\) ohne Ziel$/.test($('toast').textContent), $('toast').textContent);
   t('beide Texte unverändert', S.yamlText === vorher && S.quellText === vorherQ);
-  t('auch der zweite Lauf legt Regal nicht an', !S.model.objects.Regal);
+  t('auch der zweite Lauf legt Lager nicht an', !S.model.objects.Lager);
   api.undo();
   t('kein eigener Verlaufsschritt: Strg+Z nimmt das Laden zurück', S.yamlText === vorherGO && !S.model.objects.Auftrag);
   t('auch die Tabellen sind wieder die vorigen', S.quellText === vorherTab);
-  t('die Meldung verschwindet mit dem Objekt', !$('msgList').querySelector('[data-msgobj="Lager"]'));
   api.redo();
-  t('Strg+Y bringt es wieder', !!S.model.objects.Lager && S.quellText === TAB);
+  t('Strg+Y bringt es wieder', !!S.model.objects.Auftrag && S.quellText === TAB);
+}
+
+console.log('== Quelltabellen als Geschäftsobjekte übernehmen ==');
+{
+  const b = akt('uebernehmenOhneGo');
+  t('der Menüpunkt steht im Menü', !!b && /^Quelltabellen als Geschäftsobjekte übernehmen$/.test(b.textContent.trim()));
+  t('nur bei eingeschalteten Quelltabellen', !!b && b.classList.contains('nur-quellen'));
+  const knoepfe = [...$('menu').querySelectorAll('button')];
+  t('direkt unter „Geschäftsobjekte übernehmen"', knoepfe.indexOf(b) === knoepfe.indexOf(akt('uebernehmen')) + 1);
+  const vorher = S.yamlText, auftrag = block('Auftrag'), kunde = block('Kunde');
+  klick(b);
+  t('Rückmeldung: Lager und Regal angelegt, Produkt ergänzt',
+    /^Übernahme: 2 angelegt, 1 aktualisiert, 0 unverändert$/.test($('toast').textContent), $('toast').textContent);
+  const L = S.model.objects.Lager, R = S.model.objects.Regal, P = S.model.objects.Produkt;
+  t('Lager unter dem Tabellennamen ohne System, voll übernommen',
+    L && L.domains.join(',') === 'Logistik' && L.desc === 'Ein Lager.\n--->aus Webshop.Lager kopiert'
+    && L.keys.join(',') === 'LagerID' && L.tabQuellen.join(',') === 'Webshop.Lager' && L.sources.join(',') === 'Webshop', JSON.stringify(L));
+  t('Regal ebenso', R && R.tabQuellen.join(',') === 'Webshop.Regal' && R.keys.join(',') === 'RegalID', JSON.stringify(R));
+  const lr = L && L.rels.find(r => r.to === 'Regal');
+  t('Beziehungen zwischen Tabellen ohne Angabe kommen mit Herkunft', lr && quellen(lr.quellen) === 'Webshop.Lager→Webshop.Regal', JSON.stringify(L && L.rels));
+  t('ein vorhandenes Objekt gleichen Namens wird ergänzt',
+    P.tabQuellen.join(',') === 'Webshop.Produkt' && P.keys.join(',') === 'ProduktID' && P.sources.join(',') === 'Altsystem,Webshop', JSON.stringify(P));
+  t('Tabellen mit business_object fasst der Lauf nicht an', block('Auftrag') === auftrag && block('Kunde') === kunde, block('Auftrag'));
+  t('die Warnungen „ohne Geschäftsobjekt" sind weg', !/Quelltabelle ohne Geschäftsobjekt/.test($('msgList').innerHTML));
+
+  const nachOhne = S.yamlText;
+  klick(b);
+  t('ein zweiter Lauf ändert nichts', S.yamlText === nachOhne && /0 angelegt, 0 aktualisiert, 3 unverändert/.test($('toast').textContent), $('toast').textContent);
+
+  klick(akt('uebernehmen'));
+  const A = S.model.objects.Auftrag;
+  t('danach verbindet „Geschäftsobjekte übernehmen" auf die übernommenen Tabellen',
+    A.rels.some(r => r.to === 'Lager' && quellen(r.quellen) === 'Webshop.Auftrag→Webshop.Lager')
+    && A.rels.some(r => r.to === 'Produkt' && quellen(r.quellen) === 'Roadshow.Auftrag_RS→Webshop.Produkt'), JSON.stringify(A.rels));
+  t('… samt references', A.attrs.find(a => a.name === 'LagerID').ref === 'Lager.LagerID');
+  t('… und lässt deren Herkunft stehen',
+    S.model.objects.Lager.tabQuellen.join(',') === 'Webshop.Lager' && S.model.objects.Produkt.tabQuellen.join(',') === 'Webshop.Produkt'
+    && block('Lager') === (()=>{ const y = nachOhne, i = y.indexOf('\n  Lager:\n'), j = y.slice(i + 1).search(/\n  \S/); return j < 0 ? y.slice(i) : y.slice(i, i + 1 + j); })());
+  api.undo();
+  t('Strg+Z: erst die Verbindung zurück', S.yamlText === nachOhne);
+  api.undo();
+  t('… dann der Lauf in einem Schritt', S.yamlText === vorher && !S.model.objects.Lager);
+  api.redo(); api.redo();
 }
 
 console.log('== Menü übernimmt eine neue Tabelle ==');
@@ -255,8 +287,7 @@ console.log('== Menü übernimmt eine neue Tabelle ==');
   t('Produkt ergänzt', P.tabQuellen.join(',') === 'Webshop.Produkt,Webshop.Artikel' && /--->aus Webshop.Artikel kopiert$/.test(P.desc), JSON.stringify(P));
   t('die Domäne ist schon da, nichts doppelt', P.domains.join(',') === 'Willibald');
   t('ausgeschaltetes Zusatzfeld wird nicht übernommen', !P.extra['schema.org'], P.extra['schema.org']);
-  t('die übrigen Objekte unverändert', /0 angelegt, 1 aktualisiert, 3 unverändert/.test($('toast').textContent), $('toast').textContent);
-  t('die Infos zum Beziehungsziel gelten bis zur nächsten Übernahme', !S.uebernahmeMeldungen.length);
+  t('die übrigen Objekte unverändert', /0 angelegt, 1 aktualisiert, 2 unverändert/.test($('toast').textContent), $('toast').textContent);
   api.undo();
   t('Strg+Z nimmt die Übernahme in einem Schritt zurück', S.yamlText === vorher, S.yamlText.slice(-120));
   api.redo();
@@ -924,16 +955,28 @@ console.log('== Die Prüfung vergisst behobene Befunde ==');
   klick('optQuellen');
   t('… und kommt mit dem Einschalten zurück', S.quellenAn && /Quellspalte fehlt/.test(liste()) && zahl() === mit, liste());
 
-  // Die Info zur Übernahme gilt, solange die Tabelle nur als Beziehungsziel zugeordnet ist
+  // Ein Beziehungsziel ohne business_object legt das Laden nicht an; bekommt es eine Angabe, schon
   await api.loadYaml('BusinessObjects:\n  Kunde:\n    Domain: D\n', 'k.yaml');
   const tab = bo => ['SourceTables:', '  S:', '    T:', '      business_object: Kunde', '      relationships:', '      - to: S.L',
     '    L:', ...(bo ? ['      business_object: L'] : []), '      Domain: D', ''].join('\n');
   api.loadQuellen(tab(false), 'kl.yaml');
-  t('Ausgangslage: L aus dem Beziehungsziel angelegt', !!S.model.objects.L && /L: aus Beziehungsziel angelegt/.test(liste()), liste());
-  const vorL = S.yamlText;
+  t('Ausgangslage: L ist nicht angelegt, die Prüfung nennt die Tabelle',
+    !S.model.objects.L && /S\.L: Quelltabelle ohne Geschäftsobjekt/.test(liste()), liste());
   await fuettern('quellDeltaInput', 'l.yaml', tab(true));
-  t('Delta mit business_object an L ändert die Objekte nicht', S.yamlText === vorL, S.yamlText);
-  t('… und die Info ist weg', !/aus Beziehungsziel angelegt/.test(liste()), liste());
+  t('Delta mit business_object an L legt L an und verbindet Kunde',
+    !!S.model.objects.L && S.model.objects.Kunde.rels.some(r => r.to === 'L'), S.yamlText);
+  t('… und die Warnung ist weg', !/Quelltabelle ohne Geschäftsobjekt/.test(liste()), liste());
+
+  // Gleichnamige Tabellen ohne Angabe aus zwei Systemen landen in einem Objekt
+  await api.loadYaml('BusinessObjects:\n  Kunde:\n    Domain: D\n', 'k.yaml');
+  api.loadQuellen(['SourceTables:', '  Webshop:', '    Lager:', '      attributes:', '      - name: LagerID', '        primary_key: true',
+    '  Altsys:', '    Lager:', '      attributes:', '      - name: Ort', ''].join('\n'), 'zwei.yaml');
+  t('Laden übernimmt keine der beiden', !S.model.objects.Lager);
+  klick(akt('uebernehmenOhneGo'));
+  const L = S.model.objects.Lager;
+  t('ein Objekt Lager mit beiden Tabellen, Attributen und Quellsystemen',
+    L && L.tabQuellen.join(',') === 'Webshop.Lager,Altsys.Lager' && L.attrs.map(a => a.name).join(',') === 'LagerID,Ort'
+    && L.sources.join(',') === 'Webshop,Altsys', JSON.stringify(L));
 }
 
 finish();

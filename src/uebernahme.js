@@ -18,23 +18,11 @@ const qtTabelle = q => String(q).split('.').slice(0, 2).join('.');
 const leeresObjekt = name => ({name, domains:[], domain:null, desc:null, keys:[], sources:[],
   attrs:[], rels:[], extra:{}, tabQuellen:[]});
 
-/* Welche Tabelle welchem Geschäftsobjekt zugeordnet ist — fortgeschrieben:
-   Zeigt eine Beziehung einer Tabelle mit eigenem business_object auf eine
-   ohne, wird diese ihrem eigenen Namen zugeordnet (Webshop.Lager → Lager).
-   Nur diese eine Stufe, keine Kette; geschrieben wird die abgeleitete
-   Zuordnung nicht, jeder Lauf leitet sie neu ab. */
-function zuordnungFortschreiben(tabellen){
-  const mit = Object.values(tabellen).filter(t => t.bo);
-  const zu = new Map(mit.map(t => [t.name, t.bo]));
-  const neu = [];
-  mit.forEach(t => t.rels.forEach(b=>{
-    const z = tabellen[b.to];
-    if(!z || zu.has(z.name)) return;
-    zu.set(z.name, z.tabelle || z.name);
-    neu.push(z);
-  }));
-  return {zu, neu};
-}
+/* Welche Tabelle welchem Geschäftsobjekt zugeordnet ist: die Tabellen mit
+   business_object. Eine Tabelle ohne Angabe übernimmt nur der eigene
+   Menüpunkt „Quelltabellen als Geschäftsobjekte übernehmen". */
+const zuordnung = tabellen =>
+  new Map(Object.values(tabellen).filter(t => t.bo).map(t => [t.name, t.bo]));
 
 /* Steht der Text schon in der Beschreibung — als Ganzes oder als ein schon
    angehängter Teil (Teile durch Leerzeile getrennt, ohne Herkunftszeile)? */
@@ -73,10 +61,14 @@ function zwAnhaengen(alt, neu){
 /* Die Rechnung ohne Seiteneffekt: welche Objekte sich wie ändern. Jede
    zugeordnete Tabelle wird bei jedem Lauf abgeglichen — Fehlendes kommt dazu,
    schon Übernommenes wird aus der Quelle erneuert. Jeder Schritt trägt
-   nichts doppelt ein; ändert sich nichts, bleibt der Text gleich. */
-function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw = {unterscheiden:true, go:''}){
+   nichts doppelt ein; ändert sich nichts, bleibt der Text gleich.
+   Welche Tabellen der Lauf abgleicht, sagt `art`: 'mitGo' die mit
+   business_object (Laden, Delta, „Geschäftsobjekte übernehmen"), 'ohneGo' die
+   ohne — jede unter ihrem Tabellennamen ohne System, gleichnamige aus
+   verschiedenen Systemen in einem Objekt. Die übrigen fasst der Lauf nicht an. */
+function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw = {unterscheiden:true, go:''}, art = 'mitGo'){
   const tabellen = quellModell.objects;
-  const {zu, neu} = zuordnungFortschreiben(tabellen);
+  const imLauf = t => art === 'ohneGo' ? !t.bo : !!t.bo;
   /* Namen am Geschäftsobjekt in dessen Schreibweise (schreibweise.js); zählt
      Groß/Klein nicht, findet ein Name das vorhandene Objekt, Attribut, die
      Beziehung auch anders geschrieben — und deren Schreibweise bleibt. */
@@ -86,9 +78,18 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw 
     if(sw.unterscheiden || goModell.objects[n]) return n;
     return Object.keys(goModell.objects).find(x => gleich(x, n)) || n;
   };
-  const ziel = name => { const b = zu.get(name); return b && !PF_VERBOTEN.test(b) ? goName(b) : null; };
+  /* Das Geschäftsobjekt einer Tabelle: im Lauf das ihrer Zuordnung; außerhalb
+     nur eins, das sie schon unter Table_Sources führt — so verbindet der
+     nächste Lauf, was der andere angelegt hat. Sonst keins (ohne Ziel). */
+  const zuordnungRoh = t => t.bo || t.tabelle || t.name;
+  const ziel = name=>{
+    const t = tabellen[name];
+    if(t && imLauf(t)){ const b = zuordnungRoh(t); return PF_VERBOTEN.test(b) ? null : goName(b); }
+    const o = Object.values(goModell.objects).find(x => x.tabQuellen.includes(name));
+    return o ? o.name : null;
+  };
   const entwuerfe = new Map();
-  const r = {entwuerfe, ohneZiel:0, ungueltig:[], zuordnen:[], ausZiel:[]};
+  const r = {entwuerfe, ohneZiel:0, ungueltig:[]};
   const entFuer = bo=>{
     if(!entwuerfe.has(bo)){
       const alt = goModell.objects[bo] || leeresObjekt(bo);
@@ -102,18 +103,19 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw 
     return zielGo ? zielGo + (teile[2] ? '.' + swName(teile[2], sw.go) : '') : '';
   };
 
-  /* Weggefallenes zuerst — nur für Tabellen der geladenen Datei. Eine Tabelle,
-     die hier gar nicht vorkommt, kann ebenso aus einer anderen Datei stammen:
-     sie bleibt unangetastet. Außer sie steht in `weg`: dann fehlt sie in einer
+  /* Weggefallenes zuerst — nur für Tabellen der geladenen Datei, die dieser
+     Lauf abgleicht. Eine Tabelle, die hier gar nicht vorkommt, kann ebenso aus
+     einer anderen Datei stammen: sie bleibt unangetastet, wie die Tabellen
+     des anderen Laufs. Außer sie steht in `weg`: dann fehlt sie in einer
      neu geladenen Datei, und der Nutzer hat ihr Entfernen bestätigt. */
   for(const o of Object.values(goModell.objects)){
     const betroffen = new Set([...o.tabQuellen, ...o.attrs.flatMap(a => a.quellen.map(qtTabelle)),
-      ...o.rels.flatMap(x => x.quellen.map(h => h.split('→')[0]))].filter(n => tabellen[n] || weg.has(n)));
+      ...o.rels.flatMap(x => x.quellen.map(h => h.split('→')[0]))].filter(n => (tabellen[n] && imLauf(tabellen[n])) || weg.has(n)));
     if(!betroffen.size) continue;
     const e = entFuer(o.name).e;
     betroffen.forEach(n=>{
       const t = tabellen[n];
-      if(ziel(n) === o.name){
+      if(t && ziel(n) === o.name){
         // noch zugeordnet: Spalten und Beziehungen, die es nicht mehr gibt
         e.attrs.forEach(a => { a.quellen = a.quellen.filter(q => qtTabelle(q) !== n || t.attrs.some(s => s.name === qtSpalte(q))); });
         e.rels.forEach(x => { x.quellen = x.quellen.filter(h => h.split('→')[0] !== n || t.rels.some(b => n + '→' + b.to === h)); });
@@ -138,14 +140,10 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw 
   }
 
   for(const t of Object.values(tabellen)){
-    const bo = zu.get(t.name);
-    if(!bo) continue;
+    if(!imLauf(t)) continue;
+    const bo = zuordnungRoh(t);
     if(PF_VERBOTEN.test(bo)){ if(!r.ungueltig.includes(bo)) r.ungueltig.push(bo); continue; }
-    const ent = entFuer(ziel(t.name)), e = ent.e;
-    if(neu.includes(t)){
-      r.zuordnen.push({t, bo});                       // für die Info „aus Beziehungsziel angelegt"
-      if(ent.neu && !r.ausZiel.includes(ziel(t.name))) r.ausZiel.push(ziel(t.name));
-    }
+    const e = entFuer(ziel(t.name)).e;
 
     // Wird aus einer Domäne eine Liste, bleibt die bisherige führend — sonst
     // verschwände die Anzeige bei einem Objekt, das bisher eine hatte
@@ -211,8 +209,8 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw 
    Text hat sich geändert) oder unverändert. Hat sich etwas geändert
    (r.geaendert), ist das Modell neu gebaut. Ansicht, Ablage und Verlauf sind
    Sache des Aufrufers. */
-function goAusQuellenUebernehmen(weg){
-  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg, S.schreibweisen);
+function goAusQuellenUebernehmen(weg, art){
+  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg, S.schreibweisen, art);
   Object.assign(r, {angelegt:0, aktualisiert:0, unveraendert:0});
   let text = S.yamlText;
   for(const [name, ent] of r.entwuerfe){
@@ -226,12 +224,6 @@ function goAusQuellenUebernehmen(weg){
   }
   r.geaendert = text !== S.yamlText;
   if(r.geaendert){ S.yamlText = text; S.model = buildModel(text); }
-  // Die Info in der Prüfung: steht in keinen Daten, gilt bis zur nächsten Übernahme
-  if(r.geaendert) S.uebernahmeMeldungen = r.ausZiel.map(bo=>{
-    const tab = r.zuordnen.filter(z => z.bo === bo).map(z => z.t.name);
-    return {level:'info', group:'aus Beziehungsziel angelegt', obj:bo, title:`${bo}: aus Beziehungsziel angelegt`,
-      body:`Eine Beziehung der Quelltabellen zeigt auf ${tab.join(', ')} ohne Geschäftsobjekt. Die Übernahme hat „${bo}" angelegt; die Zuordnung steht nicht in der Tabellen-YAML.`};
-  });
   return r;
 }
 
@@ -244,7 +236,7 @@ function goAusQuellenUebernehmen(weg){
    wieder an. Geliefert werden nur Objekte, an denen sich etwas ändert. */
 function herkunftEntwuerfe(namen){
   const weg = new Set(namen), marken = new Set(namen.map(qtMarke));
-  const {zu} = zuordnungFortschreiben(S.quellModell.objects);
+  const zu = zuordnung(S.quellModell.objects);
   const systemVon = n => n.includes('.') ? n.slice(0, n.indexOf('.')) : null;
   return Object.values(S.model.objects).map(alt=>{
     const e = imBereich('komplett', ()=> pfEntwurfAus(alt));
@@ -276,14 +268,6 @@ function herkunftLoesen(namen){
   }
   if(text !== S.yamlText){ S.yamlText = text; S.model = buildModel(text); }
   return true;
-}
-
-/* Die Infos der letzten Übernahme, soweit sie noch zutreffen: das Objekt gibt
-   es, und eine Tabelle ist ihm weiter nur als Beziehungsziel zugeordnet. */
-function uebernahmeMeldungenGueltig(){
-  if(!S.quellenAn || !S.quellModell || !S.model) return [];
-  const ausZiel = new Set(zuordnungFortschreiben(S.quellModell.objects).neu.map(z => z.tabelle || z.name));
-  return S.uebernahmeMeldungen.filter(m => S.model.objects[m.obj] && ausZiel.has(m.obj));
 }
 
 /* Prüfung über beide Modelle: hat ein Attribut des Geschäftsobjekts Quellen,
@@ -364,24 +348,24 @@ function abgleichMeldungen(){
       body:`${namen.join(', ')} nennt ${bo} unter business_object, ` + (g ? 'das Objekt führt sie aber nicht unter Table_Sources.' : 'das Objekt gibt es noch nicht.')
         + ' „Geschäftsobjekte übernehmen" gleicht ab.'});
   });
-  // Ohne business_object und nicht Ziel einer zugeordneten Tabelle: wird nicht übernommen
-  const {zu} = zuordnungFortschreiben(tabellen);
-  Object.values(tabellen).filter(t => !zu.has(t.name)).forEach(t => out.push({level:'warn', group:'Quelltabelle ohne Geschäftsobjekt',
+  // Ohne business_object und von keinem Objekt unter Table_Sources geführt
+  const gefuehrt = new Set(Object.values(S.model.objects).flatMap(o => o.tabQuellen));
+  Object.values(tabellen).filter(t => !t.bo && !gefuehrt.has(t.name)).forEach(t => out.push({level:'warn', group:'Quelltabelle ohne Geschäftsobjekt',
     title:`${t.name}: Quelltabelle ohne Geschäftsobjekt`,
-    body:'Kein business_object und kein Ziel einer Tabelle mit business_object — die Tabelle wird nicht übernommen.'}));
+    body:'Kein business_object — „Geschäftsobjekte übernehmen" lässt die Tabelle aus; „Quelltabellen als Geschäftsobjekte übernehmen" legt ihr ein Objekt unter ihrem Namen an.'}));
   return out;
 }
 
 const uebernahmeText = r => `Übernahme: ${r.angelegt} angelegt, ${r.aktualisiert} aktualisiert, ${r.unveraendert} unverändert`
-  + (r.ausZiel.length ? `, ${r.ausZiel.length} aus Beziehungsziel angelegt: ${r.ausZiel.join(', ')}` : '')
   + (r.ohneZiel ? `, ${r.ohneZiel} Beziehung(en) ohne Ziel` : '')
   + (r.ungueltig.length ? `, ungültiger Name: ${r.ungueltig.join(', ')}` : '');
 
-/* Menü „Datei & Export → Geschäftsobjekte übernehmen": ein Schritt im
-   Verlauf, ohne Änderung keiner. */
-function uebernahmeAusfuehren(){
+/* Menü „Datei & Export → Geschäftsobjekte übernehmen" (art 'mitGo') und
+   „… → Quelltabellen als Geschäftsobjekte übernehmen" ('ohneGo'): ein
+   Schritt im Verlauf, ohne Änderung keiner. */
+function uebernahmeAusfuehren(art){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
-  const r = goAusQuellenUebernehmen();
+  const r = goAusQuellenUebernehmen(undefined, art);
   if(r.geaendert){
     renderMessages(); syncLayoutMenu();
     ansichtNeu({autoFit:false});

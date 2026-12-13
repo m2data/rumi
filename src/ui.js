@@ -568,9 +568,8 @@ function renderDetails(){
 const expandedMsgGroups = new Set();        // aufgeklappte Hinweisgruppen (nur diese Sitzung)
 
 function renderMessages(){
-  // Zu den Geschäftsobjekten die Infos der letzten Übernahme, solange sie noch zutreffen
   const list = S.mode === 'quellen' ? aktModell().messages
-    : aktModell().messages.concat(uebernahmeMeldungenGueltig(), typAbweichungen(), abgleichMeldungen());
+    : aktModell().messages.concat(typAbweichungen(), abgleichMeldungen());
   const bad = list.filter(m => m.level !== 'info').length;
   const badge = $('msgBadge');
   badge.textContent = list.length;
@@ -1189,7 +1188,8 @@ menu.querySelectorAll('button').forEach(b=> b.onclick = ()=>{
     download(quellDateiText(), dateiName('_quellen', '.yaml'), 'text/yaml');
     toast('Quelltabellen gespeichert');
   }
-  if(a === 'uebernehmen') uebernahmeAusfuehren();
+  if(a === 'uebernehmen') uebernahmeAusfuehren('mitGo');
+  if(a === 'uebernehmenOhneGo') uebernahmeAusfuehren('ohneGo');
   if(a === 'saveQuellDiagramme'){
     download(quellDiagrammeYaml(), dateiName('_quellhier', '.yaml'), 'text/yaml');
     toast('Quelltabellen-Diagramme gespeichert');
@@ -1774,8 +1774,8 @@ function loadQuellen(text, name){
      ihrer Tabellen es unter business_object nennt — die mitgelieferte Vorlage
      ist nie übernommen, ihre Objekte haben keine Table_Sources. Verwaist ist
      es, wenn ihm keine Tabelle bleibt und die neue Datei es nicht nennt. */
-  const zuAlt = new Set(zuordnungFortschreiben(altTabellen).zu.values());
-  const zuNeu = new Set(zuordnungFortschreiben(S.quellModell.objects).zu.values());
+  const zuAlt = new Set(zuordnung(altTabellen).values());
+  const zuNeu = new Set(zuordnung(S.quellModell.objects).values());
   const waisen = Object.values(S.model.objects)
     .filter(o => (o.tabQuellen.length || zuAlt.has(o.name))
       && o.tabQuellen.every(n => weg.has(n)) && !zuNeu.has(o.name)).map(o => o.name);
@@ -1935,7 +1935,6 @@ async function loadYaml(text, name, preset){
     // Übersicht und Quelltabellen-Diagramme zum neuen Modell neu prüfen
     S.bereiche = {hierarchie: neuerBaum(), quellen: neuerBaum()};
     loeschWahl = null;
-    S.uebernahmeMeldungen = [];             // gehörten zum vorigen Modell
     // Die Quelltabellen sind eine eigene Datei: ein neues Modell lässt sie stehen
     if(preset && typeof preset.quellYaml === 'string'){
       S.quellText = preset.quellYaml;

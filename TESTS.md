@@ -114,10 +114,11 @@ auch einzeln ausführen (`node test/rauch/kanten.js`). Der gemeinsame Start
   beim Laden der Datei und über das Menü, Anlegen und Ergänzen (Domäne,
   Beschreibung mit Herkunftsmarke und ohne Doppel, Business Keys aus den
   Primärschlüsseln, jedes Attribut, gleichnamige werden eins, umgesetzte Beziehungen und
-  Verweise, eingeschaltete Zusatzfelder), Geschäftsobjekte für
-  Beziehungsziele ohne Zuordnung (eine Stufe, nicht in die Tabellen-YAML)
-  samt Meldung in der Prüfung, Tabellen ohne `business_object` (auch per
-  Delta) nicht übernommen, sondern als Hinweis gemeldet, Quelltabellen
+  Verweise, eingeschaltete Zusatzfelder), nur Tabellen mit
+  `business_object` (auch per Delta), die übrigen als Hinweis gemeldet und
+  über „Quelltabellen als Geschäftsobjekte übernehmen" unter ihrem
+  Tabellennamen übernommen, ohne dass einer der beiden Läufe die Herkunft
+  des anderen anfasst, Quelltabellen
   ohne Business Keys, die
   Herkunftsfelder `Table_Sources`/`Relation_Sources`/`attribut_sources`,
   Aktualisieren bei jedem Lauf (Beschreibungsblock erneuern, Eigenschaften aus
