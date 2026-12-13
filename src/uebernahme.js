@@ -74,10 +74,19 @@ function zwAnhaengen(alt, neu){
    zugeordnete Tabelle wird bei jedem Lauf abgeglichen — Fehlendes kommt dazu,
    schon Übernommenes wird aus der Quelle erneuert. Jeder Schritt trägt
    nichts doppelt ein; ändert sich nichts, bleibt der Text gleich. */
-function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
+function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw = {unterscheiden:true, go:''}){
   const tabellen = quellModell.objects;
   const {zu, neu} = zuordnungFortschreiben(tabellen);
-  const ziel = name => { const b = zu.get(name); return b && !PF_VERBOTEN.test(b) ? b : null; };
+  /* Namen am Geschäftsobjekt in dessen Schreibweise (schreibweise.js); zählt
+     Groß/Klein nicht, findet ein Name das vorhandene Objekt, Attribut, die
+     Beziehung auch anders geschrieben — und deren Schreibweise bleibt. */
+  const gleich = (a, b)=> swGleich(a, b, sw.unterscheiden);
+  const goName = b=>{
+    const n = swName(b, sw.go);
+    if(sw.unterscheiden || goModell.objects[n]) return n;
+    return Object.keys(goModell.objects).find(x => gleich(x, n)) || n;
+  };
+  const ziel = name => { const b = zu.get(name); return b && !PF_VERBOTEN.test(b) ? goName(b) : null; };
   const entwuerfe = new Map();
   const r = {entwuerfe, ohneZiel:0, ungueltig:[], zuordnen:[], ausZiel:[]};
   const entFuer = bo=>{
@@ -90,7 +99,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
   const verweis = ref=>{                     // Webshop.Kunde.KundeID → Kunde.KundeID
     const teile = String(ref || '').split('.');
     const zielGo = ref ? ziel(teile.slice(0, 2).join('.')) : null;
-    return zielGo ? zielGo + (teile[2] ? '.' + teile[2] : '') : '';
+    return zielGo ? zielGo + (teile[2] ? '.' + swName(teile[2], sw.go) : '') : '';
   };
 
   /* Weggefallenes zuerst — nur für Tabellen der geladenen Datei. Eine Tabelle,
@@ -104,7 +113,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     const e = entFuer(o.name).e;
     betroffen.forEach(n=>{
       const t = tabellen[n];
-      if(zu.get(n) === o.name){
+      if(ziel(n) === o.name){
         // noch zugeordnet: Spalten und Beziehungen, die es nicht mehr gibt
         e.attrs.forEach(a => { a.quellen = a.quellen.filter(q => qtTabelle(q) !== n || t.attrs.some(s => s.name === qtSpalte(q))); });
         e.rels.forEach(x => { x.quellen = x.quellen.filter(h => h.split('→')[0] !== n || t.rels.some(b => n + '→' + b.to === h)); });
@@ -132,10 +141,10 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     const bo = zu.get(t.name);
     if(!bo) continue;
     if(PF_VERBOTEN.test(bo)){ if(!r.ungueltig.includes(bo)) r.ungueltig.push(bo); continue; }
-    const ent = entFuer(bo), e = ent.e;
+    const ent = entFuer(ziel(t.name)), e = ent.e;
     if(neu.includes(t)){
       r.zuordnen.push({t, bo});                       // für die Info „aus Beziehungsziel angelegt"
-      if(ent.neu && !r.ausZiel.includes(bo)) r.ausZiel.push(bo);
+      if(ent.neu && !r.ausZiel.includes(ziel(t.name))) r.ausZiel.push(ziel(t.name));
     }
 
     // Wird aus einer Domäne eine Liste, bleibt die bisherige führend — sonst
@@ -146,7 +155,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     // Das Quellsystem wird Quelle — hinten angehängt, Gepflegtes bleibt wie es ist
     if(t.system && !e.sources.includes(t.system)) e.sources.push(t.system);
     e.desc = descErneuern(e.desc, t.name, String(t.desc || '').trim());
-    const kopie = a => ({name:a.name, type:a.type||'', nullable:!!a.nullable, pk:!!a.pk, ak:!!a.ak, fk:!!a.fk,
+    const kopie = a => ({name:swName(a.name, sw.go), type:a.type||'', nullable:!!a.nullable, pk:!!a.pk, ak:!!a.ak, fk:!!a.fk,
       ref: verweis(a.ref), quellen:[t.name + '.' + a.name], extra:Object.assign({}, a.extra), _alt:null});
     // Jedes Attribut kommt ins Objekt. Gleichnamige werden eins: gleicher Name
     // wie das Objekt-Attribut oder wie eine Spalte in dessen Quellen (so
@@ -156,7 +165,8 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
       const q = t.name + '.' + a.name;
       let da = e.attrs.find(x => x.quellen.includes(q));
       if(!da){
-        da = e.attrs.find(x => x.name === a.name) || e.attrs.find(x => x.quellen.some(s => qtSpalte(s) === a.name));
+        const nm = swName(a.name, sw.go);
+        da = e.attrs.find(x => gleich(x.name, nm)) || e.attrs.find(x => x.quellen.some(s => gleich(qtSpalte(s), a.name)));
         if(da) da.quellen = da.quellen.concat(q);
         else e.attrs.push(da = kopie(a));
       }
@@ -168,9 +178,10 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
       const zielGo = ziel(b.to);
       if(!zielGo){ r.ohneZiel++; return; }
       const herkunft = t.name + '→' + b.to;
-      const da = e.rels.find(x => x.to === zielGo && (x.name || '') === (b.name || ''));
+      const relName = swName(b.name || '', sw.go);
+      const da = e.rels.find(x => x.to === zielGo && gleich(x.name || '', relName));
       if(da){ if(!da.quellen.includes(herkunft)) da.quellen = da.quellen.concat(herkunft); }
-      else e.rels.push({to:zielGo, name:b.name||'', from:b.from||'', toCard:b.toCard||'', quellen:[herkunft], _alt:null});
+      else e.rels.push({to:zielGo, name:relName, from:b.from||'', toCard:b.toCard||'', quellen:[herkunft], _alt:null});
     });
     // Zusatzfelder nur, wenn sie unter „Zusatzattribute …" eingeschaltet sind;
     // neue Werte werden angehängt
@@ -201,7 +212,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
    (r.geaendert), ist das Modell neu gebaut. Ansicht, Ablage und Verlauf sind
    Sache des Aufrufers. */
 function goAusQuellenUebernehmen(weg){
-  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg);
+  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg, S.schreibweisen);
   Object.assign(r, {angelegt:0, aktualisiert:0, unveraendert:0});
   let text = S.yamlText;
   for(const [name, ent] of r.entwuerfe){

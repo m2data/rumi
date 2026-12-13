@@ -356,6 +356,9 @@ li.grouphead{display:flex;align-items:center;gap:6px;list-style:none}
 .einst{display:flex;gap:9px;align-items:flex-start;font-size:11.5px;line-height:1.5;color:var(--muted);cursor:pointer}
 .einst input{width:15px;height:15px;margin:1px 0 0;accent-color:var(--obj);flex:0 0 auto;cursor:pointer}
 .einst strong{display:block;font-size:12.5px;font-weight:600;color:var(--ink);margin-bottom:3px}
+.sw-zeile{display:grid;grid-template-columns:120px 1fr;gap:3px 9px;align-items:center;font-size:12px;margin:6px 0}
+.sw-zeile small{grid-column:2;font-family:var(--mono);font-size:10px;color:var(--muted)}
+#swDlg .modal-tools{gap:6px}
 
 /* ---------- Pflege: Formular im Reiter „Details" ---------- */
 .listtools .newobj{color:var(--hot);white-space:nowrap}
@@ -608,6 +611,8 @@ button.mlink:hover, button.mgi-obj:hover{color:var(--obj);text-decoration-color:
         <div class="head">PFLEGE</div>
         <button id="optZusatz" aria-haspopup="dialog"
                 title="Welche weiteren Felder aus der YAML an Geschäftsobjekten und Attributen gepflegt werden. Der Browser merkt sich die Auswahl; eine Datei, die eine eigene mitbringt, setzt sich durch.">Zusatzattribute …</button>
+        <button id="optSchreibweisen" aria-haspopup="dialog"
+                title="Ob Delta und Übernahme Groß- und Kleinschreibung unterscheiden, und in welcher Schreibweise Tabellen-, Objekt-, Attribut- und Beziehungsnamen eingelesen werden. Der Browser merkt sich die Einstellung.">Schreibweisen …</button>
         <div class="head">BILDDATEIEN</div>
         <button id="optLizenz" aria-haspopup="dialog"
                 title="Urheber und Lizenz des Modells (meta in der YAML) und ob der Hinweis unter SVG- und PNG-Bildern steht">Lizenzhinweis …</button>
@@ -755,6 +760,24 @@ button.mlink:hover, button.mgi-obj:hover{color:var(--obj);text-decoration-color:
     <h2 id="zusatzTitel">Zusatzattribute</h2>
     <div id="zusatzListe"></div>
     <div class="modal-tools"><button class="hd-btn ok" id="zusatzZu">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Schreibweisen: Groß/Klein beim Abgleich, Schreibweise je Bereich (schreibweise.js). -->
+<div class="modal" id="swDlg" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="swTitel">
+    <h2 id="swTitel">Schreibweisen</h2>
+    <label class="einst"><input type="checkbox" id="swUnterscheiden"><span><strong>Groß-/Kleinschreibung beim Abgleich unterscheiden</strong>ausgeschaltet gilt Kunde = KUNDE bei Delta und Übernahme; der Name im Bestand bleibt</span></label>
+    <div class="grouphead">NAMEN ANPASSEN BEIM EINLESEN</div>
+    <div class="empty">Tabellen-, Objekt-, Attribut- und Beziehungsnamen; Verweise darauf wandern mit. Das Quellsystem bleibt, wie es ist.</div>
+    <label class="sw-zeile"><span>Quelltabellen</span><select id="swQuelle"></select><small id="swQuelleBsp"></small></label>
+    <label class="sw-zeile"><span>Geschäftsobjekte</span><select id="swGo"></select><small id="swGoBsp"></small></label>
+    <div class="grouphead">BESTAND IN DIE SCHREIBWEISE BRINGEN</div>
+    <div class="modal-tools sw-bestand">
+      <button class="hd-btn" id="swQuelleAnpassen" title="Die geladenen Quelltabellen in die gewählte Schreibweise bringen — samt Herkunft an den Geschäftsobjekten. Strg+Z nimmt es zurück.">Quelltabellen anpassen</button>
+      <button class="hd-btn" id="swGoAnpassen" title="Die geladenen Geschäftsobjekte in die gewählte Schreibweise bringen — samt Hierarchie, Anordnung und Zuordnung der Quelltabellen. Strg+Z nimmt es zurück.">Geschäftsobjekte anpassen</button>
+    </div>
+    <div class="modal-tools"><button class="hd-btn ok" id="swZu">Schließen</button></div>
   </div>
 </div>
 
@@ -5066,6 +5089,8 @@ const S = {
   selected:null, filter:'',
   pflegeAn:false,           // Einstellung: dürfen Geschäftsobjekte bearbeitet werden?
   zusatzAn:{objekt:[], attribut:[]},   // Einstellung: welche Zusatzattribute gepflegt werden
+  // Einstellung: Groß/Klein beim Abgleich, Schreibweise je Bereich ('' | klein | gross | wort)
+  schreibweisen:{unterscheiden:true, quelle:'', go:''},
   lizenzAn:true,            // Einstellung: steht der Hinweis aus meta in SVG und PNG? (gehört zum Modell)
   pflege:null,              // Kennung des Objekts, das gerade bearbeitet wird
   // Quelltabellen: eigene Datei, eigener Bereich (Einstellung, Vorgabe aus)
@@ -8008,10 +8033,19 @@ function zwAnhaengen(alt, neu){
    zugeordnete Tabelle wird bei jedem Lauf abgeglichen — Fehlendes kommt dazu,
    schon Übernommenes wird aus der Quelle erneuert. Jeder Schritt trägt
    nichts doppelt ein; ändert sich nichts, bleibt der Text gleich. */
-function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
+function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set(), sw = {unterscheiden:true, go:''}){
   const tabellen = quellModell.objects;
   const {zu, neu} = zuordnungFortschreiben(tabellen);
-  const ziel = name => { const b = zu.get(name); return b && !PF_VERBOTEN.test(b) ? b : null; };
+  /* Namen am Geschäftsobjekt in dessen Schreibweise (schreibweise.js); zählt
+     Groß/Klein nicht, findet ein Name das vorhandene Objekt, Attribut, die
+     Beziehung auch anders geschrieben — und deren Schreibweise bleibt. */
+  const gleich = (a, b)=> swGleich(a, b, sw.unterscheiden);
+  const goName = b=>{
+    const n = swName(b, sw.go);
+    if(sw.unterscheiden || goModell.objects[n]) return n;
+    return Object.keys(goModell.objects).find(x => gleich(x, n)) || n;
+  };
+  const ziel = name => { const b = zu.get(name); return b && !PF_VERBOTEN.test(b) ? goName(b) : null; };
   const entwuerfe = new Map();
   const r = {entwuerfe, ohneZiel:0, ungueltig:[], zuordnen:[], ausZiel:[]};
   const entFuer = bo=>{
@@ -8024,7 +8058,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
   const verweis = ref=>{                     // Webshop.Kunde.KundeID → Kunde.KundeID
     const teile = String(ref || '').split('.');
     const zielGo = ref ? ziel(teile.slice(0, 2).join('.')) : null;
-    return zielGo ? zielGo + (teile[2] ? '.' + teile[2] : '') : '';
+    return zielGo ? zielGo + (teile[2] ? '.' + swName(teile[2], sw.go) : '') : '';
   };
 
   /* Weggefallenes zuerst — nur für Tabellen der geladenen Datei. Eine Tabelle,
@@ -8038,7 +8072,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     const e = entFuer(o.name).e;
     betroffen.forEach(n=>{
       const t = tabellen[n];
-      if(zu.get(n) === o.name){
+      if(ziel(n) === o.name){
         // noch zugeordnet: Spalten und Beziehungen, die es nicht mehr gibt
         e.attrs.forEach(a => { a.quellen = a.quellen.filter(q => qtTabelle(q) !== n || t.attrs.some(s => s.name === qtSpalte(q))); });
         e.rels.forEach(x => { x.quellen = x.quellen.filter(h => h.split('→')[0] !== n || t.rels.some(b => n + '→' + b.to === h)); });
@@ -8066,10 +8100,10 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     const bo = zu.get(t.name);
     if(!bo) continue;
     if(PF_VERBOTEN.test(bo)){ if(!r.ungueltig.includes(bo)) r.ungueltig.push(bo); continue; }
-    const ent = entFuer(bo), e = ent.e;
+    const ent = entFuer(ziel(t.name)), e = ent.e;
     if(neu.includes(t)){
       r.zuordnen.push({t, bo});                       // für die Info „aus Beziehungsziel angelegt"
-      if(ent.neu && !r.ausZiel.includes(bo)) r.ausZiel.push(bo);
+      if(ent.neu && !r.ausZiel.includes(ziel(t.name))) r.ausZiel.push(ziel(t.name));
     }
 
     // Wird aus einer Domäne eine Liste, bleibt die bisherige führend — sonst
@@ -8080,7 +8114,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
     // Das Quellsystem wird Quelle — hinten angehängt, Gepflegtes bleibt wie es ist
     if(t.system && !e.sources.includes(t.system)) e.sources.push(t.system);
     e.desc = descErneuern(e.desc, t.name, String(t.desc || '').trim());
-    const kopie = a => ({name:a.name, type:a.type||'', nullable:!!a.nullable, pk:!!a.pk, ak:!!a.ak, fk:!!a.fk,
+    const kopie = a => ({name:swName(a.name, sw.go), type:a.type||'', nullable:!!a.nullable, pk:!!a.pk, ak:!!a.ak, fk:!!a.fk,
       ref: verweis(a.ref), quellen:[t.name + '.' + a.name], extra:Object.assign({}, a.extra), _alt:null});
     // Jedes Attribut kommt ins Objekt. Gleichnamige werden eins: gleicher Name
     // wie das Objekt-Attribut oder wie eine Spalte in dessen Quellen (so
@@ -8090,7 +8124,8 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
       const q = t.name + '.' + a.name;
       let da = e.attrs.find(x => x.quellen.includes(q));
       if(!da){
-        da = e.attrs.find(x => x.name === a.name) || e.attrs.find(x => x.quellen.some(s => qtSpalte(s) === a.name));
+        const nm = swName(a.name, sw.go);
+        da = e.attrs.find(x => gleich(x.name, nm)) || e.attrs.find(x => x.quellen.some(s => gleich(qtSpalte(s), a.name)));
         if(da) da.quellen = da.quellen.concat(q);
         else e.attrs.push(da = kopie(a));
       }
@@ -8102,9 +8137,10 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
       const zielGo = ziel(b.to);
       if(!zielGo){ r.ohneZiel++; return; }
       const herkunft = t.name + '→' + b.to;
-      const da = e.rels.find(x => x.to === zielGo && (x.name || '') === (b.name || ''));
+      const relName = swName(b.name || '', sw.go);
+      const da = e.rels.find(x => x.to === zielGo && gleich(x.name || '', relName));
       if(da){ if(!da.quellen.includes(herkunft)) da.quellen = da.quellen.concat(herkunft); }
-      else e.rels.push({to:zielGo, name:b.name||'', from:b.from||'', toCard:b.toCard||'', quellen:[herkunft], _alt:null});
+      else e.rels.push({to:zielGo, name:relName, from:b.from||'', toCard:b.toCard||'', quellen:[herkunft], _alt:null});
     });
     // Zusatzfelder nur, wenn sie unter „Zusatzattribute …" eingeschaltet sind;
     // neue Werte werden angehängt
@@ -8135,7 +8171,7 @@ function uebernahmeRechnen(goModell, quellModell, zusatzAn, weg = new Set()){
    (r.geaendert), ist das Modell neu gebaut. Ansicht, Ablage und Verlauf sind
    Sache des Aufrufers. */
 function goAusQuellenUebernehmen(weg){
-  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg);
+  const r = uebernahmeRechnen(S.model, S.quellModell, S.zusatzAn, weg, S.schreibweisen);
   Object.assign(r, {angelegt:0, aktualisiert:0, unveraendert:0});
   let text = S.yamlText;
   for(const [name, ent] of r.entwuerfe){
@@ -8312,6 +8348,240 @@ function uebernahmeAusfuehren(){
   }
   toast(uebernahmeText(r));
 }
+/* =====================================================================
+   13 — Schreibweisen: Groß/Klein beim Abgleich, einheitliche Namen
+   Zwei Einstellungen unter „Schreibweisen …": ob der Abgleich (Delta,
+   Übernahme) Groß- und Kleinschreibung unterscheidet, und je Bereich eine
+   Schreibweise für Tabellen-/Objekt-, Attribut- und Beziehungsnamen.
+   Umgeschrieben wird nie mit eigenen Mustern, sondern über das Modell und
+   dieselbe Text-Chirurgie wie beim Bearbeiten (goObjektAendern,
+   goUmbenennen): unberührte Stellen bleiben Zeichen für Zeichen stehen,
+   und jeder Verweis (to:, references:, business_keys, Herkunft) wandert mit.
+   ===================================================================== */
+const SW_ARTEN = [['', 'unverändert'], ['klein', 'kleinbuchstaben'], ['gross', 'GROSSBUCHSTABEN'], ['wort', 'Jedes Wort Groß']];
+
+/* Ein Name in der gewählten Schreibweise. „wort": jedes Wort beginnt groß,
+   der Rest klein; Wortgrenzen sind _, - und Leerraum (KUNDEN_STAMM → Kunden_Stamm). */
+function swName(name, art){
+  const s = String(name == null ? '' : name);
+  if(art === 'klein') return s.toLowerCase();
+  if(art === 'gross') return s.toUpperCase();
+  if(art === 'wort') return s.toLowerCase().replace(/(^|[_\s-])(\p{L})/gu, (m, vor, b)=> vor + b.toUpperCase());
+  return s;
+}
+// Eine Quelltabelle heißt System.Tabelle: angepasst wird nur die Tabelle
+const swTabelle = (id, art)=>{ const p = id.indexOf('.'); return p < 0 ? swName(id, art) : id.slice(0, p + 1) + swName(id.slice(p + 1), art); };
+const swKlein = s => String(s == null ? '' : s).toLowerCase();
+const swGleich = (a, b, unterscheiden)=> unterscheiden ? a === b : swKlein(a) === swKlein(b);
+
+/* Die Namen eines Modelltextes umschreiben. `abb` bildet ab — jede Funktion
+   bekommt den alten Namen, fehlt sie, bleibt er:
+     objekt(name)          Objekt bzw. Tabelle (System.Tabelle)
+     attr(objekt, name)    Attribut/Spalte des (alten) Objekts
+     rel(objekt, name)     Beziehungsname
+     bo(name)              Geschäftsobjekt einer Quelltabelle (business_object)
+     tabelle(id), spalte(id, name)   Herkunft an Geschäftsobjekten
+   Ein Objekt wird nur umbenannt, wenn sein neuer Name frei und eindeutig ist;
+   sonst bleibt es beim alten (konflikte). Ändert sich nichts, kommt der Text
+   unverändert zurück. */
+function namenUmschreiben(text, art, abb){
+  const quelle = art === 'quelle';
+  const zerleger = quelle ? splitQuellTabellen : splitBusinessObjects;
+  const ergebnis = {text, umbenannt: new Map(), konflikte: []};
+  let modell;
+  try{ modell = buildModel(text, quelle ? 'quelle' : 'go'); }catch(_){ return ergebnis; }
+  const objekte = modell.objects;
+  const fObj = abb.objekt || (n => n), fAttr = abb.attr || ((o, a)=> a), fRel = abb.rel || ((o, r)=> r);
+
+  // Endgültige Namen zuerst: Verweise zeigen dann gleich auf den richtigen
+  const zaehl = new Map();
+  Object.keys(objekte).forEach(n=>{ const z = fObj(n); zaehl.set(z, (zaehl.get(z) || 0) + 1); });
+  const neuName = new Map();
+  Object.keys(objekte).forEach(n=>{
+    const z = fObj(n);
+    const frei = z === n || (zaehl.get(z) === 1 && !objekte[z]);
+    if(!frei) ergebnis.konflikte.push(n);
+    neuName.set(n, frei ? z : n);
+  });
+  // Ein Ziel außerhalb des Textes (etwa im Bestand) wird nur abgebildet
+  const ziel = n => objekte[n] ? neuName.get(n) : fObj(n);
+  const k = quelle ? 2 : 1;                       // Objektteil eines Verweises
+  const verweis = ref=>{
+    const t = String(ref).split('.');
+    if(t.length <= k) return ziel(ref);
+    const o = t.slice(0, k).join('.');
+    return ziel(o) + '.' + fAttr(o, t.slice(k).join('.'));
+  };
+  const fTab = abb.tabelle, fSpalte = abb.spalte || ((t, s)=> s);
+  const herkunft = q => fTab(qtTabelle(q)) + '.' + fSpalte(qtTabelle(q), qtSpalte(q));
+
+  let t = text, geaendert = false;
+  for(const o of Object.values(objekte)){
+    const e = pfEntwurfAus(o);
+    let anders = false;
+    const neu = (alt, wert)=>{ if(alt !== wert) anders = true; return wert; };
+    e.attrs.forEach(a=>{
+      a.name = neu(a.name, fAttr(o.name, a.name));
+      if(a.ref) a.ref = neu(a.ref, verweis(a.ref));
+      if(fTab) a.quellen = a.quellen.map(q => neu(q, herkunft(q)));
+    });
+    e.keys = e.keys.map(x => neu(x, fAttr(o.name, x)));
+    e.rels.forEach(r=>{
+      r.to = neu(r.to, ziel(r.to));
+      if(r.name) r.name = neu(r.name, fRel(o.name, r.name));
+      if(fTab) r.quellen = r.quellen.map(h => neu(h, h.split('→').map(fTab).join('→')));
+    });
+    if(fTab){
+      e.tabQuellen = e.tabQuellen.map(x => neu(x, fTab(x)));
+      // Die Herkunftszeile der Beschreibung nennt die Tabelle mit
+      o.tabQuellen.forEach(x=>{ if(e.desc && fTab(x) !== x) e.desc = neu(e.desc, e.desc.split(qtMarke(x)).join(qtMarke(fTab(x)))); });
+    }
+    if(quelle && e.bo && abb.bo) e.bo = neu(e.bo, abb.bo(e.bo));
+    if(!anders) continue;
+    const r = goObjektAendern(t, o.name, e, o, zerleger);
+    if(r != null){ t = r; geaendert = true; }
+  }
+  for(const [alt, nn] of neuName){
+    if(alt === nn) continue;
+    const r = goUmbenennen(t, alt, nn, zerleger);
+    if(r != null){ t = r; geaendert = true; ergebnis.umbenannt.set(alt, nn); }
+  }
+  if(geaendert) ergebnis.text = t;
+  return ergebnis;
+}
+
+/* Abbildung auf eine Schreibweise. mitBo: auch business_object in der
+   Schreibweise der Geschäftsobjekte — nur beim Einlesen, wo die Übernahme
+   daraus erst Objekte anlegt. */
+function swAbbSchreibweise(art, sw, goSw){
+  const n = x => swName(x, sw);
+  return {
+    objekt: art === 'quelle' ? (id => swTabelle(id, sw)) : n,
+    attr: (o, a)=> n(a), rel: (o, r)=> n(r),
+    bo: art === 'quelle' && goSw ? (b => swName(b, goSw)) : null
+  };
+}
+
+/* Abbildung auf den Bestand: jeder Name, der ohne Rücksicht auf Groß/Klein
+   einem im Bestand gleicht, bekommt dessen Schreibweise. goModell: für
+   business_object die Namen der Geschäftsobjekte. */
+function swAbbBestand(bestand, goModell){
+  const index = objs => new Map(Object.keys(objs).map(n => [swKlein(n), n]));
+  const idx = index(bestand.objects);
+  const obj = n => idx.get(swKlein(n)) || n;
+  const finde = (liste, name) => { const x = liste.find(y => y.name && swKlein(y.name) === swKlein(name)); return x ? x.name : name; };
+  const goIdx = goModell ? index(goModell.objects) : null;
+  return {
+    objekt: obj,
+    attr: (o, a)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.attrs, a) : a; },
+    rel: (o, r)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.rels, r) : r; },
+    bo: goIdx ? (b => goIdx.get(swKlein(b)) || b) : null
+  };
+}
+
+/* Eine eingelesene Datei vor dem Abgleich: erst die Schreibweise des
+   Bereichs, dann — wenn Groß/Klein nicht zählt — die Namen des Bestands.
+   Danach gleichen Delta und Laden exakt ab wie bisher. bestandText: null,
+   wenn nichts anzugleichen ist (Laden der Geschäftsobjekte ersetzt alles). */
+function swEinlesen(text, art, bestandText){
+  const sw = S.schreibweisen, eigen = art === 'quelle' ? sw.quelle : sw.go;
+  let t = text;
+  if(eigen || (art === 'quelle' && sw.go)) t = namenUmschreiben(t, art, swAbbSchreibweise(art, eigen, sw.go)).text;
+  if(!sw.unterscheiden && bestandText != null){
+    let bestand = null;
+    try{ bestand = buildModel(bestandText, art === 'quelle' ? 'quelle' : 'go'); }catch(_){}
+    if(bestand) t = namenUmschreiben(t, art, swAbbBestand(bestand, art === 'quelle' ? S.model : null)).text;
+  }
+  return t;
+}
+
+/* Den Bestand eines Bereichs in seine Schreibweise bringen — samt allem, was
+   an den Namen hängt: Lagen und Kantenzüge, Diagramme, bei Geschäftsobjekten
+   die Zuordnung der Quelltabellen (business_object), bei Quelltabellen die
+   Herkunft an den Geschäftsobjekten. Ein Schritt im Verlauf. */
+function bestandAnpassen(art){
+  const quelle = art === 'quelle';
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(!(quelle ? S.quellPflegeAn : S.pflegeAn)){
+    toast(quelle ? 'Erst „Quelltabellen bearbeiten" einschalten' : 'Erst „Geschäftsobjekte bearbeiten" einschalten'); return;
+  }
+  const sw = quelle ? S.schreibweisen.quelle : S.schreibweisen.go;
+  if(!sw){ toast('Erst eine Schreibweise wählen'); return; }
+  const r = namenUmschreiben(quelle ? quellTextAkt() : S.yamlText, art, swAbbSchreibweise(art, sw, null));
+  if(r.text === (quelle ? quellTextAkt() : S.yamlText)){ toast('Die Namen stehen schon so da'); return; }
+  const ids = (bereich, alt, neu)=> imBereich(bereich, ()=> pfIdsUmbenennen('o:' + alt, 'o:' + neu));
+  if(quelle){
+    const tabellen = S.quellModell ? S.quellModell.objects : {};
+    const go = namenUmschreiben(S.yamlText, 'go', {
+      tabelle: id => r.umbenannt.get(id) || id,
+      spalte: (id, s)=> tabellen[id] ? swName(s, sw) : s
+    });
+    const Q = S.bereiche.quellen;
+    r.umbenannt.forEach((neu, alt)=>{ ids('quellen', alt, neu); Q.outlineText = uebersichtObjekt(Q.outlineText, alt, neu); });
+    Q.outline = null;
+    S.quellText = r.text;
+    quellModellBauen();
+    if(go.text !== S.yamlText){ S.yamlText = go.text; S.model = buildModel(go.text); }
+  } else {
+    const H = S.bereiche.hierarchie;
+    let uebersicht = H.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : '');
+    let qt = quellTextAkt();
+    r.umbenannt.forEach((neu, alt)=>{
+      ids('komplett', alt, neu);
+      uebersicht = uebersichtObjekt(uebersicht, alt, neu);
+      qt = quellBoUmbenennen(qt, alt, neu);
+    });
+    if(uebersicht !== (H.outlineText || (typeof DEFAULT_UEBERSICHT !== 'undefined' ? DEFAULT_UEBERSICHT : ''))){ H.outlineText = uebersicht; H.outline = null; }
+    if(qt !== quellTextAkt()) S.quellText = qt;
+    S.yamlText = r.text;
+    S.model = buildModel(r.text);
+    quellModellBauen();
+  }
+  S.sel = new Set(); S.selected = null;
+  renderMessages(); syncLayoutMenu();
+  ansichtNeu({autoFit:false});
+  writeStore();
+  toast(`${quelle ? 'Quelltabellen' : 'Geschäftsobjekte'}: Schreibweise angepasst, ${r.umbenannt.size} umbenannt`
+    + (r.konflikte.length ? ` · unverändert wegen Namensgleichheit: ${namenKurz(r.konflikte)}` : ''));
+}
+
+/* ---------- Dialog „Schreibweisen …" ---------- */
+function schreibweisenAuf(){
+  closeMenus();
+  const sw = S.schreibweisen;
+  $('swUnterscheiden').checked = sw.unterscheiden;
+  [['swQuelle', sw.quelle], ['swGo', sw.go]].forEach(([id, wert])=>{
+    $(id).innerHTML = SW_ARTEN.map(([k, n])=> `<option value="${k}"${k === wert ? ' selected' : ''}>${n}</option>`).join('');
+  });
+  swBeispiele();
+  $('swDlg').hidden = false;
+}
+function schreibweisenZu(){ $('swDlg').hidden = true; }
+function swBeispiele(){
+  $('swQuelleBsp').textContent = 'kunden_STAMM → ' + swName('kunden_STAMM', S.schreibweisen.quelle);
+  $('swGoBsp').textContent = 'kunden_STAMM → ' + swName('kunden_STAMM', S.schreibweisen.go);
+  $('swQuelleAnpassen').disabled = !S.schreibweisen.quelle;
+  $('swGoAnpassen').disabled = !S.schreibweisen.go;
+}
+/* Wie die anderen Einstellungen gemerkt und ein Schritt im Verlauf */
+function schreibweisenSetzen(werte){
+  S.schreibweisen = Object.assign({}, S.schreibweisen, werte);
+  swBeispiele();
+  writeStore(); einstellungenMerken();
+}
+const swLesen = sw => sw && typeof sw === 'object' ? {
+  unterscheiden: sw.unterscheiden !== false,
+  quelle: SW_ARTEN.some(([k]) => k === sw.quelle) ? sw.quelle : '',
+  go: SW_ARTEN.some(([k]) => k === sw.go) ? sw.go : ''
+} : null;
+
+$('optSchreibweisen').addEventListener('click', schreibweisenAuf);
+$('swZu').addEventListener('click', schreibweisenZu);
+$('swUnterscheiden').addEventListener('change', e => schreibweisenSetzen({unterscheiden: e.target.checked}));
+$('swQuelle').addEventListener('change', e => schreibweisenSetzen({quelle: e.target.value}));
+$('swGo').addEventListener('change', e => schreibweisenSetzen({go: e.target.value}));
+$('swQuelleAnpassen').addEventListener('click', ()=>{ schreibweisenZu(); bestandAnpassen('quelle'); });
+$('swGoAnpassen').addEventListener('click', ()=>{ schreibweisenZu(); bestandAnpassen('go'); });
 /* =====================================================================
    13 — Attribute zusammenführen, trennen, umbenennen
    Kommen Attribute eines Geschäftsobjekts aus mehreren Quelltabellen, führt
@@ -8522,6 +8792,7 @@ const layoutFile = ()=> ({
   ausgeblendet: [...S.hidden],
   pflegeAn: S.pflegeAn,
   zusatzfelder: S.zusatzAn,
+  schreibweisen: S.schreibweisen,
   lizenzhinweis: S.lizenzAn,
   elemente: S.elementeKomplett,              // die der Diagramme stehen bei ihrem Baum
   uebersichtText: S.bereiche.hierarchie.outlineText,
@@ -8561,6 +8832,7 @@ function adoptLayoutFile(obj){
     objekt:   Array.isArray(obj.zusatzfelder.objekt)   ? obj.zusatzfelder.objekt.slice()   : [],
     attribut: Array.isArray(obj.zusatzfelder.attribut) ? obj.zusatzfelder.attribut.slice() : []
   };
+  if(swLesen(obj.schreibweisen)) S.schreibweisen = swLesen(obj.schreibweisen);
   S.lizenzAn = obj.lizenzhinweis !== false;      // ältere Dateien kennen den Schlüssel nicht: ein
   if(obj.elemente && typeof obj.elemente === 'object')
     S.elementeKomplett = elementeLesen(obj.elemente);
@@ -8595,7 +8867,7 @@ function writeStore(){
    die Datei; die Zusatzattribute nur, wenn die Datei keine mitbringt. */
 const EINST_KEY = 'geschaeftsobjekt-explorer:einstellungen';
 const einstellungenText = ()=> JSON.stringify({pflegeAn:S.pflegeAn, quellenAn:S.quellenAn,
-  quellPflegeAn:S.quellPflegeAn, zusatzAn:S.zusatzAn});
+  quellPflegeAn:S.quellPflegeAn, zusatzAn:S.zusatzAn, schreibweisen:S.schreibweisen});
 function einstellungenMerken(){
   try{ localStorage.setItem(EINST_KEY, einstellungenText()); }catch(_){}
 }
@@ -8606,6 +8878,7 @@ function einstellungenAnwenden(mitZusatz){
   if(typeof e.pflegeAn === 'boolean') S.pflegeAn = e.pflegeAn;
   if(typeof e.quellenAn === 'boolean') S.quellenAn = e.quellenAn;
   if(typeof e.quellPflegeAn === 'boolean') S.quellPflegeAn = e.quellPflegeAn;
+  if(swLesen(e.schreibweisen)) S.schreibweisen = swLesen(e.schreibweisen);
   const z = e.zusatzAn;
   if(mitZusatz && z && typeof z === 'object') S.zusatzAn = {
     objekt:   Array.isArray(z.objekt)   ? z.objekt.slice()   : [],
@@ -9861,7 +10134,7 @@ function downloadBlob(blob, name){
 /* ---------- Dateien laden ---------- */
 $('fileInput').addEventListener('change', e=>{
   const f = e.target.files[0]; if(!f) return;
-  f.text().then(t => loadYaml(t, f.name));
+  f.text().then(t => loadYaml(swEinlesen(t, 'go', null), f.name));
   e.target.value = '';
 });
 $('deltaInput').addEventListener('change', e=>{
@@ -10138,7 +10411,7 @@ function mergeGoText(baseText, deltaText){
   return {text: [...B.pre, ...body, ...B.post].join('\n'), added, merged};
 }
 function loadDelta(text){
-  const merged = mergeGoText(S.yamlText, text);
+  const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.yamlText));
   if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden'); return; }
   S.model = buildModel(merged.text);
   S.yamlText = merged.text;
@@ -10205,6 +10478,7 @@ function loadQuellen(text, name){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
+  text = swEinlesen(text, 'quelle', S.quellModell ? quellTextAkt() : null);
   const altTabellen = S.quellModell ? S.quellModell.objects : {};
   S.quellText = text;
   S.quellFileName = name || 'quelltabellen.yaml';
@@ -10285,7 +10559,7 @@ function loadQuellDelta(text){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
-  const m = mergeQuellText(quellTextAkt(), text);
+  const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', quellTextAkt()));
   if(!m){ toast('Keine Quelltabellen in der Datei gefunden'); return; }
   S.quellText = m.text;
   quellModellBauen();
@@ -10337,7 +10611,7 @@ let dragDepth = 0;
 }));
 wrap.addEventListener('drop', e=>{
   const f = e.dataTransfer.files[0]; if(!f) return;
-  f.text().then(t => loadYaml(t, f.name));
+  f.text().then(t => loadYaml(swEinlesen(t, 'go', null), f.name));
 });
 
 async function loadYaml(text, name, preset){

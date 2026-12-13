@@ -91,6 +91,8 @@
         <div class="head">PFLEGE</div>
         <button id="optZusatz" aria-haspopup="dialog"
                 title="Welche weiteren Felder aus der YAML an Geschäftsobjekten und Attributen gepflegt werden. Der Browser merkt sich die Auswahl; eine Datei, die eine eigene mitbringt, setzt sich durch.">Zusatzattribute …</button>
+        <button id="optSchreibweisen" aria-haspopup="dialog"
+                title="Ob Delta und Übernahme Groß- und Kleinschreibung unterscheiden, und in welcher Schreibweise Tabellen-, Objekt-, Attribut- und Beziehungsnamen eingelesen werden. Der Browser merkt sich die Einstellung.">Schreibweisen …</button>
         <div class="head">BILDDATEIEN</div>
         <button id="optLizenz" aria-haspopup="dialog"
                 title="Urheber und Lizenz des Modells (meta in der YAML) und ob der Hinweis unter SVG- und PNG-Bildern steht">Lizenzhinweis …</button>
@@ -238,6 +240,24 @@
     <h2 id="zusatzTitel">Zusatzattribute</h2>
     <div id="zusatzListe"></div>
     <div class="modal-tools"><button class="hd-btn ok" id="zusatzZu">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Schreibweisen: Groß/Klein beim Abgleich, Schreibweise je Bereich (schreibweise.js). -->
+<div class="modal" id="swDlg" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="swTitel">
+    <h2 id="swTitel">Schreibweisen</h2>
+    <label class="einst"><input type="checkbox" id="swUnterscheiden"><span><strong>Groß-/Kleinschreibung beim Abgleich unterscheiden</strong>ausgeschaltet gilt Kunde = KUNDE bei Delta und Übernahme; der Name im Bestand bleibt</span></label>
+    <div class="grouphead">NAMEN ANPASSEN BEIM EINLESEN</div>
+    <div class="empty">Tabellen-, Objekt-, Attribut- und Beziehungsnamen; Verweise darauf wandern mit. Das Quellsystem bleibt, wie es ist.</div>
+    <label class="sw-zeile"><span>Quelltabellen</span><select id="swQuelle"></select><small id="swQuelleBsp"></small></label>
+    <label class="sw-zeile"><span>Geschäftsobjekte</span><select id="swGo"></select><small id="swGoBsp"></small></label>
+    <div class="grouphead">BESTAND IN DIE SCHREIBWEISE BRINGEN</div>
+    <div class="modal-tools sw-bestand">
+      <button class="hd-btn" id="swQuelleAnpassen" title="Die geladenen Quelltabellen in die gewählte Schreibweise bringen — samt Herkunft an den Geschäftsobjekten. Strg+Z nimmt es zurück.">Quelltabellen anpassen</button>
+      <button class="hd-btn" id="swGoAnpassen" title="Die geladenen Geschäftsobjekte in die gewählte Schreibweise bringen — samt Hierarchie, Anordnung und Zuordnung der Quelltabellen. Strg+Z nimmt es zurück.">Geschäftsobjekte anpassen</button>
+    </div>
+    <div class="modal-tools"><button class="hd-btn ok" id="swZu">Schließen</button></div>
   </div>
 </div>
 

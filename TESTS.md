@@ -104,6 +104,12 @@ auch einzeln ausführen (`node test/rauch/kanten.js`). Der gemeinsame Start
   Schlüssel, die das Modell nicht kennt, erscheinen weder in Details noch im
   Formular. Dazu der Lizenzhinweis: Haken für SVG und PNG (Verlauf, Stand,
   Vorgabe ein), die Angaben unter `meta` ändern, ohne anderes anzufassen.
+- **`schreibweise.js`** — „Schreibweisen …": Delta der Quelltabellen und
+  Geschäftsobjekte sowie die Übernahme ohne Groß/Klein (Name des Bestands
+  bleibt, Verweise folgen), Namen beim Einlesen in eine Schreibweise bringen
+  (Tabelle, Spalte, `references`, Beziehungsziel und -name; System bleibt),
+  Bestand anpassen samt Lage, Zuordnung und Herkunft, Strg+Z, Dialog,
+  Merken und Positionsinformationen.
 - **`uebernahme.js`** — Geschäftsobjekte aus den Quelltabellen übernehmen:
   beim Laden der Datei und über das Menü, Anlegen und Ergänzen (Domäne,
   Beschreibung mit Herkunftsmarke und ohne Doppel, Business Keys aus den

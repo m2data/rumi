@@ -64,6 +64,7 @@ const layoutFile = ()=> ({
   ausgeblendet: [...S.hidden],
   pflegeAn: S.pflegeAn,
   zusatzfelder: S.zusatzAn,
+  schreibweisen: S.schreibweisen,
   lizenzhinweis: S.lizenzAn,
   elemente: S.elementeKomplett,              // die der Diagramme stehen bei ihrem Baum
   uebersichtText: S.bereiche.hierarchie.outlineText,
@@ -103,6 +104,7 @@ function adoptLayoutFile(obj){
     objekt:   Array.isArray(obj.zusatzfelder.objekt)   ? obj.zusatzfelder.objekt.slice()   : [],
     attribut: Array.isArray(obj.zusatzfelder.attribut) ? obj.zusatzfelder.attribut.slice() : []
   };
+  if(swLesen(obj.schreibweisen)) S.schreibweisen = swLesen(obj.schreibweisen);
   S.lizenzAn = obj.lizenzhinweis !== false;      // ältere Dateien kennen den Schlüssel nicht: ein
   if(obj.elemente && typeof obj.elemente === 'object')
     S.elementeKomplett = elementeLesen(obj.elemente);
@@ -137,7 +139,7 @@ function writeStore(){
    die Datei; die Zusatzattribute nur, wenn die Datei keine mitbringt. */
 const EINST_KEY = 'geschaeftsobjekt-explorer:einstellungen';
 const einstellungenText = ()=> JSON.stringify({pflegeAn:S.pflegeAn, quellenAn:S.quellenAn,
-  quellPflegeAn:S.quellPflegeAn, zusatzAn:S.zusatzAn});
+  quellPflegeAn:S.quellPflegeAn, zusatzAn:S.zusatzAn, schreibweisen:S.schreibweisen});
 function einstellungenMerken(){
   try{ localStorage.setItem(EINST_KEY, einstellungenText()); }catch(_){}
 }
@@ -148,6 +150,7 @@ function einstellungenAnwenden(mitZusatz){
   if(typeof e.pflegeAn === 'boolean') S.pflegeAn = e.pflegeAn;
   if(typeof e.quellenAn === 'boolean') S.quellenAn = e.quellenAn;
   if(typeof e.quellPflegeAn === 'boolean') S.quellPflegeAn = e.quellPflegeAn;
+  if(swLesen(e.schreibweisen)) S.schreibweisen = swLesen(e.schreibweisen);
   const z = e.zusatzAn;
   if(mitZusatz && z && typeof z === 'object') S.zusatzAn = {
     objekt:   Array.isArray(z.objekt)   ? z.objekt.slice()   : [],
@@ -1403,7 +1406,7 @@ function downloadBlob(blob, name){
 /* ---------- Dateien laden ---------- */
 $('fileInput').addEventListener('change', e=>{
   const f = e.target.files[0]; if(!f) return;
-  f.text().then(t => loadYaml(t, f.name));
+  f.text().then(t => loadYaml(swEinlesen(t, 'go', null), f.name));
   e.target.value = '';
 });
 $('deltaInput').addEventListener('change', e=>{
@@ -1680,7 +1683,7 @@ function mergeGoText(baseText, deltaText){
   return {text: [...B.pre, ...body, ...B.post].join('\n'), added, merged};
 }
 function loadDelta(text){
-  const merged = mergeGoText(S.yamlText, text);
+  const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.yamlText));
   if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden'); return; }
   S.model = buildModel(merged.text);
   S.yamlText = merged.text;
@@ -1747,6 +1750,7 @@ function loadQuellen(text, name){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
+  text = swEinlesen(text, 'quelle', S.quellModell ? quellTextAkt() : null);
   const altTabellen = S.quellModell ? S.quellModell.objects : {};
   S.quellText = text;
   S.quellFileName = name || 'quelltabellen.yaml';
@@ -1827,7 +1831,7 @@ function loadQuellDelta(text){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
-  const m = mergeQuellText(quellTextAkt(), text);
+  const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', quellTextAkt()));
   if(!m){ toast('Keine Quelltabellen in der Datei gefunden'); return; }
   S.quellText = m.text;
   quellModellBauen();
@@ -1879,7 +1883,7 @@ let dragDepth = 0;
 }));
 wrap.addEventListener('drop', e=>{
   const f = e.dataTransfer.files[0]; if(!f) return;
-  f.text().then(t => loadYaml(t, f.name));
+  f.text().then(t => loadYaml(swEinlesen(t, 'go', null), f.name));
 });
 
 async function loadYaml(text, name, preset){

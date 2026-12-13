@@ -61,7 +61,7 @@ will. Bloßes Umschalten zwischen Ansichten und Diagrammen zählt dabei nicht al
 | **Anordnen ▾** | Verfahren, Richtung, Kanten neu ziehen (Kapitel 8) |
 | **Inhalt ▾** | was in den Kästen steht (Kapitel 10) |
 | **Einpassen** | alles ins Bild rücken (Taste `F`) |
-| **Einstellungen** | Quelle und Domäne als eigene Elemente (Kapitel 3), Bearbeiten ein- und ausschalten, Zusatzattribute wählen (Kapitel 13) |
+| **Einstellungen** | Quelle und Domäne als eigene Elemente (Kapitel 3), Bearbeiten ein- und ausschalten, Zusatzattribute und Schreibweisen wählen (Kapitel 13) |
 | **Datei & Export** | Laden, Speichern, Export (Kapitel 14) |
 
 **Seitenleiste** links: oben das **Suchfeld** — es steht bewusst *über* den
@@ -483,6 +483,42 @@ stehen, wenn es schon in der Datei stand. Angeboten werden nur Einzelwerte;
 Listen und Abbildungen bleiben unangetastet. Die Auswahl wird wie der
 Bearbeiten-Schalter gemerkt und mitgegeben; Strg+Z nimmt sie zurück.
 
+**Schreibweisen.** **Einstellungen → „Schreibweisen …"** regelt, wie Namen mit
+unterschiedlicher Groß- und Kleinschreibung behandelt werden — Tabellen- bzw.
+Objektnamen, Attribut- bzw. Spaltennamen und Beziehungsnamen; das Quellsystem
+bleibt immer, wie es ist.
+
+- **Groß-/Kleinschreibung beim Abgleich unterscheiden** (Vorgabe: an). Ist der
+  Haken aus, gilt `Kunde` = `KUNDE` = `kunde` — beim Delta der
+  Geschäftsobjekte, beim Delta und Laden der Quelltabellen und bei der
+  Übernahme in die Geschäftsobjekte (Kapitel 17). Es bleibt die Schreibweise
+  des **Bestands**; Verweise des Deltas (`to:`, `references:`,
+  `business_keys`, `business_object`) werden auf sie umgestellt.
+- **Namen anpassen beim Einlesen**, je für Quelltabellen und
+  Geschäftsobjekte: *unverändert* (Vorgabe), *kleinbuchstaben*,
+  *GROSSBUCHSTABEN* oder *Jedes Wort Groß* — Wortgrenzen sind `_`, `-` und
+  Leerzeichen, aus `KUNDEN_STAMM` wird `Kunden_Stamm`. Angepasst wird jede
+  eingelesene Datei (Laden und Delta, nicht das Öffnen eines Projektordners
+  oder eines gesicherten Stands), mit allen Verweisen darauf. Die Schreibweise
+  der Geschäftsobjekte gilt auch für `business_object` eingelesener
+  Quelltabellen und für alles, was die Übernahme an Geschäftsobjekten anlegt.
+  Beides zusammen: erst wird die Datei in die Schreibweise gebracht, dann —
+  wenn nicht unterschieden wird — an den Bestand angeglichen.
+- **Bestand in die Schreibweise bringen**: „Quelltabellen anpassen" bzw.
+  „Geschäftsobjekte anpassen" schreibt die schon geladenen Namen um. Dazu muss
+  „… bearbeiten" für den Bereich eingeschaltet sein. Mit umgeschrieben werden
+  Anordnung, Kantenzüge und Diagramme, bei Geschäftsobjekten die Zuordnung
+  der Quelltabellen (`business_object`), bei Quelltabellen die Herkunft an
+  den Geschäftsobjekten (`Table_Sources`, `attribut_sources`,
+  `Relation_Sources` und die Herkunftszeile der Beschreibung). Würden zwei
+  Objekte gleich heißen (`Kunde` und `KUNDE` bei GROSSBUCHSTABEN), bleiben
+  beide unverändert und werden gemeldet. Ein umgeschriebener Eintrag verliert
+  seinen Zeilenkommentar, wie beim Bearbeiten im Formular. Strg+Z nimmt das
+  Ganze in einem Schritt zurück.
+
+Die Einstellungen werden wie der Bearbeiten-Schalter gemerkt und mitgegeben;
+Strg+Z nimmt sie zurück.
+
 ## 14. Laden, Speichern, Weitergeben
 
 Alles über **Datei & Export**.
@@ -557,6 +593,8 @@ Git.
 **Ein Delta einspielen** vereinigt zwei Modelle: gleichnamige Objekte werden zu
 einem **Superset** aus beiden Fassungen. Näheres im [Anhang A](#delta-zwei-modelle-vereinigen).
 Das Einspielen ist eine ganz normale Aktion — Strg+Z nimmt es wieder heraus.
+Ob `Kunde` und `KUNDE` dabei dasselbe Objekt sind und in welcher Schreibweise
+die Namen ankommen, regelt „Einstellungen → Schreibweisen …" (Kapitel 13).
 
 **Speichern** — die drei Dateien einzeln:
 
@@ -814,6 +852,13 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
   Datei. Tabellen werden nie gelöscht, gefragt wird darum auch nicht. Danach
   läuft die Übernahme; an den Geschäftsobjekten entfallen Attribute und
   Beziehungen, denen keine Quelle mehr bleibt (siehe „Aktualisieren").
+- **Schreibweisen:** Ist unter „Einstellungen → Schreibweisen …" das
+  Unterscheiden von Groß/Klein aus, sind `Webshop.KUNDE` und
+  `Webshop.Kunde` dieselbe Tabelle, `KUNDEID` und `KundeID` dieselbe
+  Spalte — beim Delta wie beim Laden der ganzen Datei; es bleibt der Name des
+  Bestands. Ebenso findet die Übernahme ein Geschäftsobjekt, Attribut oder eine
+  Beziehung in anderer Schreibweise, und was sie anlegt, bekommt die
+  Schreibweise der Geschäftsobjekte (Kapitel 13).
 - Die Rückmeldung zählt je Geschäftsobjekt: „Übernahme: 1 angelegt, 5
   aktualisiert, 3 unverändert".
 - Ein Objektname mit `:`, `#` oder `"` wird nicht angelegt und gemeldet.
@@ -1115,7 +1160,9 @@ Objekte **ergänzt**:
 - **Dieselbe Sache** ist dabei ein Attribut mit gleichem Namen bzw. eine
   Beziehung mit gleichem Ziel *und* gleichem Namen — dort gilt die Fassung des
   Deltas. Unterschiedlich benannte Beziehungen zum selben Ziel bleiben als zwei
-  Beziehungen erhalten.
+  Beziehungen erhalten. Ob Groß/Klein dabei zählt, regelt „Einstellungen →
+  Schreibweisen …" (Kapitel 13); zählt es nicht, behalten Objekte, Attribute
+  und Beziehungen den Namen der Basis.
 - **Einzelwerte** wie Domain und Beschreibung nimmt das Delta. Steht `Domain`
   auf beiden Seiten als Liste, werden die Listen vereinigt wie die Quellen.
   Ein Feld in anderer Schreibweise (`domain` statt `Domain`) landet im Feld
@@ -1171,6 +1218,7 @@ Sie enthält:
 | `ausgeblendet` | die derzeit nicht gezeigten Objekte |
 | `pflegeAn` | ob „Geschäftsobjekte bearbeiten" eingeschaltet ist |
 | `zusatzfelder` | die unter „Zusatzattribute …" zur Pflege gewählten Felder, je `objekt` und `attribut` |
+| `schreibweisen` | „Schreibweisen …": `unterscheiden` (Groß/Klein beim Abgleich), `quelle` und `go` je `""`, `klein`, `gross` oder `wort` |
 | `uebersichtText` | die Hierarchiebeschreibung |
 | `hierarchie` | je Diagramm: Anordnung, Kantenzüge, sichtbare Objekte, Text, eigene Elemente |
 | `quelltabellen` | Schalter „Quelltabellen verwenden" (`an`) und „… bearbeiten" (`pflegeAn`), die Diagramm-YAML (`uebersichtText`) und je Diagramm Anordnung, Kantenzüge, sichtbare Tabellen, Text, eigene Elemente. Fehlt der Eintrag (ältere Datei), gelten die Vorgaben. |
