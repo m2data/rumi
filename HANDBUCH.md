@@ -596,6 +596,14 @@ Das Einspielen ist eine ganz normale Aktion — Strg+Z nimmt es wieder heraus.
 Ob `Kunde` und `KUNDE` dabei dasselbe Objekt sind und in welcher Schreibweise
 die Namen ankommen, regelt „Einstellungen → Schreibweisen …" (Kapitel 13).
 
+**Beziehungen über die Grenze des Deltas bleiben im Modell** — beim Delta der
+Geschäftsobjekte wie bei dem der Quelltabellen: Steht ein Objekt bzw. eine
+Tabelle im Delta und das andere Ende der Beziehung nicht, wird die Beziehung
+weder gelöscht noch verändert. Das Delta der Geschäftsobjekte entfernt
+ohnehin keine Beziehung (es vereinigt); das der Quelltabellen gleicht
+Beziehungen nur zwischen Tabellen ab, die beide im Delta stehen
+(Kapitel 17).
+
 **Speichern** — die drei Dateien einzeln:
 
 | Punkt | Ergebnis |
@@ -849,7 +857,17 @@ dafür nicht gebraucht. Je Tabelle mit Zuordnung:
   ans Ende, was nur im Bestand steht, entfällt. Nennt es keine (kein Feld oder
   ein leeres), bleiben sie stehen; so ergänzt man allein die Tabellenangaben.
   Die letzte Beziehung einer Tabelle entfernt darum nur das Laden der ganzen
-  Datei. Tabellen werden nie gelöscht, gefragt wird darum auch nicht. Danach
+  Datei.
+- **Beziehungen über die Grenze des Deltas bleiben.** Verbindet eine
+  Beziehung eine Tabelle im Delta mit einer, die **nicht** im Delta steht,
+  bleibt sie im Modell — gleich in welche Richtung sie zeigt. Das Delta sagt
+  über die fehlende Tabelle nichts, also auch nichts über Beziehungen zu ihr.
+  Beispiel: Im Bestand zeigt `HR.PA001` auf `HR.PA002` und `HR.PA003`; ein
+  Delta mit `PA001` und nur der Beziehung auf `PA002` lässt die auf `PA003`
+  stehen. Abgeglichen (und damit entfernt) wird sie erst, wenn `PA003` ebenfalls
+  im Delta steht — dafür genügt die Tabelle mit einer Angabe wie
+  `business_object` — oder wenn die ganze Datei geladen wird. Ebenso bleibt
+  die Beziehung am Geschäftsobjekt, denn ihr bleibt die Quelle. Tabellen werden nie gelöscht, gefragt wird darum auch nicht. Danach
   läuft die Übernahme; an den Geschäftsobjekten entfallen Attribute und
   Beziehungen, denen keine Quelle mehr bleibt (siehe „Aktualisieren").
 - **Schreibweisen:** Ist unter „Einstellungen → Schreibweisen …" das
@@ -1160,7 +1178,8 @@ Objekte **ergänzt**:
 - **Dieselbe Sache** ist dabei ein Attribut mit gleichem Namen bzw. eine
   Beziehung mit gleichem Ziel *und* gleichem Namen — dort gilt die Fassung des
   Deltas. Unterschiedlich benannte Beziehungen zum selben Ziel bleiben als zwei
-  Beziehungen erhalten. Ob Groß/Klein dabei zählt, regelt „Einstellungen →
+  Beziehungen erhalten. Eine Beziehung der Basis auf ein Objekt, das im Delta
+  fehlt, bleibt ebenfalls — das Delta entfernt keine Beziehung. Ob Groß/Klein dabei zählt, regelt „Einstellungen →
   Schreibweisen …" (Kapitel 13); zählt es nicht, behalten Objekte, Attribute
   und Beziehungen den Namen der Basis.
 - **Einzelwerte** wie Domain und Beschreibung nimmt das Delta. Steht `Domain`

@@ -1613,8 +1613,10 @@ const feldGruppe = k => (FELD_SCHREIBWEISEN.find(g => g.includes(k)) || [k])[0];
 /* abgleich: Felder, deren Liste nicht vereinigt, sondern mit dem Delta
    abgeglichen wird — Einträge nur der Basis entfallen. Hat das Delta dort
    keine Einträge, bleibt die Liste der Basis; ist sein Feld eine Abbildung
-   (Beziehungen in Form D), gilt sie als Ganzes. Gilt nur auf dieser Ebene. */
-function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
+   (Beziehungen in Form D), gilt sie als Ganzes. Gilt nur auf dieser Ebene.
+   behalten(feld, zeilen): ein Eintrag nur der Basis, der trotz Abgleich
+   bleibt — etwa eine Beziehung auf eine Tabelle, die das Delta nicht kennt. */
+function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set(), behalten = ()=> false){
   const B = splitObjectFields(baseLines), D = splitObjectFields(deltaLines);
   if(B.fieldCol == null) return deltaLines.slice();
   if(D.fieldCol == null) return baseLines.slice();
@@ -1633,8 +1635,18 @@ function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
     const abgleichen = abgleich.has(g);
     const ohneWert = f => /:\s*(#.*)?$/.test(f.lines[0]);
     if(abgleichen && !dl.items.length){
-      const abbildung = ohneWert(df) && splitObjectFields(df.lines).fieldCol != null;
-      out.push(...(abbildung ? df.lines : bf.lines)); return;                   // Delta ohne Einträge: Basis bleibt
+      const DA = ohneWert(df) ? splitObjectFields(df.lines) : null;
+      if(!DA || DA.fieldCol == null){ out.push(...bf.lines); return; }          // Delta ohne Einträge: Basis bleibt
+      // Abbildung (Form D): sie gilt, dazu was nur die Basis hat und bleiben soll
+      const BA = !bl.items.length && ohneWert(bf) ? splitObjectFields(bf.lines) : null;
+      const zeilen = df.lines.slice(), nachspann = pfNachspann(zeilen);
+      if(BA && BA.fieldCol != null) BA.fields.forEach(sub=>{
+        if(!DA.fields.some(x => x.key === sub.key) && behalten(g, sub.lines)){
+          const z = sub.lines.slice(); pfNachspann(z);
+          zeilen.push(...shiftLines(z, DA.fieldCol - BA.fieldCol));
+        }
+      });
+      out.push(...zeilen, ...nachspann); return;
     }
     // Abbildung gegen Abbildung (relationships in Form D): Einträge vereinigen
     // wie die Felder eines Objekts, statt die Abbildung der Basis zu verwerfen
@@ -1650,7 +1662,7 @@ function mergeObjectBlocks(baseLines, deltaLines, abgleich = new Set()){
       const k = listItemKey(bi);
       const di = dRest.get(k);
       if(di){ out.push(...shiftLines(di.lines, dShift)); dRest.delete(k); }     // Delta ist die neuere Fassung
-      else if(!abgleichen) out.push(...bi.lines);                               // beim Abgleich entfällt er
+      else if(!abgleichen || behalten(g, bi.lines)) out.push(...bi.lines);      // beim Abgleich entfällt er, wenn nicht behalten
     });
     dRest.forEach(di => out.push(...shiftLines(di.lines, dShift)));             // was das Delta zusätzlich hat
   });
@@ -1808,17 +1820,30 @@ function waisenLoeschen(namen){
    er angelegt), gleichnamige werden zum Superset verschmolzen. Nur Spalten
    (attributes) und Beziehungen (relationships) werden abgeglichen: nennt das
    Delta welche, entfallen die, die nur im Bestand stehen; nennt es keine,
-   bleiben sie. Tabellen werden nie gelöscht. */
+   bleiben sie. Eine Beziehung auf eine Tabelle, die das Delta nicht
+   enthält, bleibt stehen: über sie sagt das Delta nichts. Tabellen werden
+   nie gelöscht. */
 function mergeQuellText(baseText, deltaText){
   const B = splitQuellTabellen(baseText), D = splitQuellTabellen(deltaText);
   if(!B || !D) return null;
   const spalte = blk => yCol(blk.lines[0]);
   let added = 0, merged = 0;
+  const imDelta = new Set(D.blocks.filter(d => d.name).map(d => d.name));
   D.blocks.filter(d => d.name).forEach(d=>{
     const da = B.blocks.find(b => b.name === d.name);
     if(da){
       merged++;
-      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)), new Set(['attributes', 'relationships']));
+      // Das Ziel einer Beziehung: ihr flachstes „to:" (tiefer steht die Kardinalität),
+      // ohne System das der eigenen Tabelle
+      const ausserhalb = (feld, zeilen)=>{
+        if(feld !== 'relationships') return false;
+        const to = zeilen.filter(l => !yBlank(l) && /^\s*(-\s*)?to\s*:/.test(l)).sort((a, b)=> yCol(a) - yCol(b))[0];
+        const m = to && to.match(/to\s*:\s*"?([^"#]*?)"?\s*(#.*)?$/);
+        if(!m || !m[1]) return false;
+        const ziel = m[1].includes('.') || !da.system ? m[1] : da.system + '.' + m[1];
+        return !imDelta.has(ziel);
+      };
+      da.lines = mergeObjectBlocks(da.lines, shiftLines(d.lines, spalte(da) - spalte(d)), new Set(['attributes', 'relationships']), ausserhalb);
     } else {
       added++;
       B.einhaengen({name: d.name, lines: d.lines}, d.name.slice(0, d.name.indexOf('.')));

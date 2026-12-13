@@ -739,7 +739,9 @@ console.log('== Delta Quelltabellen gleicht die Beziehungen ab ==');
 {
   // Wie die Spalten: nennt das Delta zu einer Tabelle Beziehungen, gilt seine
   // Liste — eine Beziehung nur im Bestand entfällt an der Tabelle, und die
-  // Übernahme nimmt sie am Objekt heraus, sobald ihr keine Quelle mehr bleibt
+  // Übernahme nimmt sie am Objekt heraus, sobald ihr keine Quelle mehr bleibt.
+  // Ausgenommen sind Beziehungen auf Tabellen, die das Delta nicht enthält:
+  // über die sagt es nichts, sie bleiben.
   const quellenAn = S.quellenAn;
   S.quellenAn = true;
   global.confirm = ()=> false;
@@ -763,7 +765,11 @@ console.log('== Delta Quelltabellen gleicht die Beziehungen ab ==');
   t('Ausgangslage', tab() === 'HR.PA002,HR.PA003' && go() === 'Eigenes,Abteilung,Stelle', tab() + ' | ' + go());
   const qVorher = S.quellText, yVorher = S.yamlText;
   await delta(pa001(['PA002']));
-  t('Beziehung nur im Bestand entfällt an der Tabelle', tab() === 'HR.PA002', tab());
+  t('Beziehung auf eine Tabelle außerhalb des Deltas bleibt', tab() === 'HR.PA002,HR.PA003', tab());
+  t('… auch am Geschäftsobjekt', go() === 'Eigenes,Abteilung,Stelle', go());
+  await neu();
+  await delta([...pa001(['PA002']), '    PA003:', '      business_object: Stelle']);
+  t('Beziehung nur im Bestand, Ziel im Delta: entfällt an der Tabelle', tab() === 'HR.PA002', tab());
   t('… und am Geschäftsobjekt', go() === 'Eigenes,Abteilung', go());
   t('… samt ihrer Herkunft', !/PA001→HR\.PA003/.test(S.yamlText), S.yamlText);
   t('von Hand gepflegte Beziehung bleibt', /Eigenes/.test(go()), go());
@@ -780,8 +786,16 @@ console.log('== Delta Quelltabellen gleicht die Beziehungen ab ==');
 
   await neu();
   await delta([...pa001(['PA002', 'PA004']), '    PA004:', '      business_object: Planstelle']);
-  t('neue Beziehung kommt dazu, die entfallene geht', tab() === 'HR.PA002,HR.PA004', tab());
+  t('neue Beziehung kommt dazu, die auf PA003 (nicht im Delta) bleibt', tab() === 'HR.PA002,HR.PA003,HR.PA004', tab());
+  t('… auch am Geschäftsobjekt', go() === 'Eigenes,Abteilung,Stelle,Planstelle', go());
+  await neu();
+  await delta([...pa001(['PA002', 'PA004']), '    PA003:', '      business_object: Stelle', '    PA004:', '      business_object: Planstelle']);
+  t('mit PA003 im Delta: neue Beziehung kommt dazu, die entfallene geht', tab() === 'HR.PA002,HR.PA004', tab());
   t('… auch am Geschäftsobjekt', go() === 'Eigenes,Abteilung,Planstelle', go());
+  // Die Tabelle im Delta ist das Ziel, die Quelle nicht: eine Beziehung auf sie bleibt
+  await neu();
+  await delta(['    PA003:', '      desc: Neu.']);
+  t('Ziel im Delta, Quelltabelle nicht: die Beziehung bleibt', tab() === 'HR.PA002,HR.PA003', tab());
 
   // Attribute ebenso: entfällt die letzte Quellspalte, entfällt das Attribut, ein Business Key mit
   await neu();
@@ -807,7 +821,10 @@ console.log('== Delta Quelltabellen gleicht die Beziehungen ab ==');
   const tabD = ()=> S.quellModell.objects['HR.PA001'].rels.map(r => r.name + '>' + r.to).join(',');
   t('Form D: Ausgangslage', tabD() === 'hatAbt>HR.PA002,hatStelle>HR.PA003', tabD());
   await delta(formD([['hatAbt', 'PA002']]));
-  t('Form D: Beziehung nur im Bestand entfällt', tabD() === 'hatAbt>HR.PA002', tabD());
+  t('Form D: Beziehung auf eine Tabelle außerhalb des Deltas bleibt', tabD() === 'hatAbt>HR.PA002,hatStelle>HR.PA003', tabD());
+  api.undo();
+  await delta([...formD([['hatAbt', 'PA002']]), '    PA003:', '      business_object: Stelle']);
+  t('Form D: Beziehung nur im Bestand, Ziel im Delta: entfällt', tabD() === 'hatAbt>HR.PA002', tabD());
   S.quellenAn = quellenAn;
 }
 
