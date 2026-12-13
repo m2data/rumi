@@ -243,6 +243,12 @@ langsameren Rechner), sind die Konstanten `GRENZE_ORTHO` und `GRENZE_HIER` neu
 zu setzen: Median aus mehreren Läufen × 2, Datum und Messwerte in den
 Kommentar.
 
+[`rauch/schreibweise.js`](test/rauch/schreibweise.js) misst statt einer
+festen Zeit ein Verhältnis im selben Lauf: Delta Quelltabellen (400 Tabellen)
+mit Schreibweise und „Kunde = KUNDE" darf höchstens 1,6-mal so lange dauern
+wie ohne. So fällt der Rechner heraus; auch hier zählt bei gerissener Grenze
+der beste von bis zu drei Läufen.
+
 ## Absicherung im Hook
 
 Der Pre-Commit-Hook liegt versioniert unter `hooks/` und wird pro Klon einmalig

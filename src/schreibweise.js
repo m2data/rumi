@@ -65,7 +65,10 @@ function namenUmschreiben(text, art, abb){
   const fTab = abb.tabelle, fSpalte = abb.spalte || ((t, s)=> s);
   const herkunft = q => fTab(qtTabelle(q)) + '.' + fSpalte(qtTabelle(q), qtSpalte(q));
 
-  let t = text, geaendert = false;
+  // Einmal zerlegt, alle Eingriffe am selben Stand, einmal zusammengesetzt
+  const B = zerleger(text);
+  if(!B) return ergebnis;
+  let geaendert = false;
   for(const o of Object.values(objekte)){
     const e = pfEntwurfAus(o);
     let anders = false;
@@ -88,15 +91,14 @@ function namenUmschreiben(text, art, abb){
     }
     if(quelle && e.bo && abb.bo) e.bo = neu(e.bo, abb.bo(e.bo));
     if(!anders) continue;
-    const r = goObjektAendern(t, o.name, e, o, zerleger);
-    if(r != null){ t = r; geaendert = true; }
+    if(goObjektAendernIn(B, o.name, e, o)) geaendert = true;
   }
   for(const [alt, nn] of neuName){
     if(alt === nn) continue;
-    const r = goUmbenennen(t, alt, nn, zerleger);
-    if(r != null){ t = r; geaendert = true; ergebnis.umbenannt.set(alt, nn); }
+    goUmbenennenIn(B, alt, nn);
+    geaendert = true; ergebnis.umbenannt.set(alt, nn);
   }
-  if(geaendert) ergebnis.text = t;
+  if(geaendert) ergebnis.text = pfZusammen(B);
   return ergebnis;
 }
 
@@ -113,36 +115,43 @@ function swAbbSchreibweise(art, sw, goSw){
 }
 
 /* Abbildung auf den Bestand: jeder Name, der ohne Rücksicht auf Groß/Klein
-   einem im Bestand gleicht, bekommt dessen Schreibweise. goModell: für
-   business_object die Namen der Geschäftsobjekte. */
+   einem im Bestand gleicht, bekommt dessen Schreibweise; ohne Treffer
+   undefined. goModell: für business_object die Namen der Geschäftsobjekte. */
 function swAbbBestand(bestand, goModell){
   const index = objs => new Map(Object.keys(objs).map(n => [swKlein(n), n]));
   const idx = index(bestand.objects);
-  const obj = n => idx.get(swKlein(n)) || n;
-  const finde = (liste, name) => { const x = liste.find(y => y.name && swKlein(y.name) === swKlein(name)); return x ? x.name : name; };
+  const obj = n => idx.get(swKlein(n));
+  const finde = (liste, name) => { const x = liste.find(y => y.name && swKlein(y.name) === swKlein(name)); return x ? x.name : undefined; };
   const goIdx = goModell ? index(goModell.objects) : null;
   return {
     objekt: obj,
-    attr: (o, a)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.attrs, a) : a; },
-    rel: (o, r)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.rels, r) : r; },
-    bo: goIdx ? (b => goIdx.get(swKlein(b)) || b) : null
+    attr: (o, a)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.attrs, a) : undefined; },
+    rel: (o, r)=>{ const b = bestand.objects[obj(o)]; return b ? finde(b.rels, r) : undefined; },
+    bo: goIdx ? (b => goIdx.get(swKlein(b))) : null
   };
 }
 
-/* Eine eingelesene Datei vor dem Abgleich: erst die Schreibweise des
-   Bereichs, dann — wenn Groß/Klein nicht zählt — die Namen des Bestands.
-   Danach gleichen Delta und Laden exakt ab wie bisher. bestandText: null,
-   wenn nichts anzugleichen ist (Laden der Geschäftsobjekte ersetzt alles). */
-function swEinlesen(text, art, bestandText){
+/* Eine eingelesene Datei vor dem Abgleich, in EINEM Durchgang: ein Name, den
+   der Bestand kennt (wenn Groß/Klein nicht zählt), bekommt dessen
+   Schreibweise, jeder andere die des Bereichs. Da die Schreibweisen nur
+   Groß/Klein ändern, ist das dasselbe wie erst die Schreibweise, dann der
+   Bestand. Danach gleichen Delta und Laden exakt ab wie bisher. bestand: das
+   fertige Modell des Bereichs, null, wenn nichts anzugleichen ist (Laden der
+   Geschäftsobjekte ersetzt alles). */
+function swEinlesen(text, art, bestand){
   const sw = S.schreibweisen, eigen = art === 'quelle' ? sw.quelle : sw.go;
-  let t = text;
-  if(eigen || (art === 'quelle' && sw.go)) t = namenUmschreiben(t, art, swAbbSchreibweise(art, eigen, sw.go)).text;
-  if(!sw.unterscheiden && bestandText != null){
-    let bestand = null;
-    try{ bestand = buildModel(bestandText, art === 'quelle' ? 'quelle' : 'go'); }catch(_){}
-    if(bestand) t = namenUmschreiben(t, art, swAbbBestand(bestand, art === 'quelle' ? S.model : null)).text;
-  }
-  return t;
+  const a = eigen || (art === 'quelle' && sw.go) ? swAbbSchreibweise(art, eigen, sw.go) : null;
+  const b = !sw.unterscheiden && bestand ? swAbbBestand(bestand, art === 'quelle' ? S.model : null) : null;
+  if(!a && !b) return text;
+  // Je Name: Treffer im Bestand, sonst die Schreibweise, sonst bleibt er
+  const je = (fb, fa, ...arg)=>{
+    const n = arg[arg.length - 1];
+    if(!fb && !fa) return n;
+    const x = fb ? fb(...arg) : undefined;
+    return x !== undefined ? x : fa ? fa(...arg) : n;
+  };
+  const f = k => (a && a[k]) || (b && b[k]) ? (...arg)=> je(b && b[k], a && a[k], ...arg) : null;
+  return namenUmschreiben(text, art, {objekt: f('objekt'), attr: f('attr'), rel: f('rel'), bo: f('bo')}).text;
 }
 
 /* Den Bestand eines Bereichs in seine Schreibweise bringen — samt allem, was

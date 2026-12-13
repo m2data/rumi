@@ -190,6 +190,83 @@ console.log('== Schreibweise beim Einlesen: jedes Wort groß ==');
   t('der Bestand bleibt unberührt', !!S.quellModell.objects['Webshop.Kunde']);
 }
 
+console.log('== Schreibweise und Kunde = KUNDE zugleich ==');
+{
+  /* Beides in einem Durchgang: was der Bestand kennt, bekommt dessen
+     Schreibweise (KundeID, nicht Kundeid), alles Neue die eingestellte. */
+  await frisch();
+  api.schreibweisenSetzen({unterscheiden:false, quelle:'wort'});
+  api.loadQuellDelta([
+    'SourceTables:',
+    '  Webshop:',
+    '    KUNDE:',
+    '      attributes:',
+    '      - name: KUNDEID',
+    '        primary_key: true',
+    '      - name: NEUE_SPALTE',
+    '    NEUE_TABELLE:',
+    '      attributes:',
+    '      - name: KUNDEID',
+    '        references: Webshop.KUNDE.KUNDEID',
+    '      relationships:',
+    '      - to: Webshop.KUNDE',
+    '        name: GEHÖRT_ZU',
+    ''
+  ].join('\n'));
+  const k = S.quellModell.objects['Webshop.Kunde'], n = S.quellModell.objects['Webshop.Neue_Tabelle'];
+  t('keine zweite Kunde-Tabelle, die neue in der Schreibweise',
+    tabellen() === 'Webshop.Auftrag,Webshop.Kunde,Webshop.Neue_Tabelle', tabellen());
+  t('Spalte des Bestands wie im Bestand, die neue in der Schreibweise',
+    k && attrs(k) === 'KundeID,Neue_Spalte', k && attrs(k));
+  t('Verweise zeigen auf die Namen des Bestands',
+    n && attrs(n) === 'Kundeid' && n.attrs[0].ref === 'Webshop.Kunde.KundeID' && n.rels[0].to === 'Webshop.Kunde'
+    && n.rels[0].name === 'Gehört_Zu', n && JSON.stringify({a: attrs(n), ref: n.attrs[0].ref, r: n.rels}));
+}
+
+console.log('== Schreibweisen kosten beim Delta kaum Zeit ==');
+{
+  /* Gemeldet: Delta Quelltabellen dauerte mit Schreibweise „wort" und
+     Kunde = KUNDE doppelt so lange wie ohne. Die Datei wurde zweimal
+     umgeschrieben und dazwischen der ganze Bestand neu gelesen, obwohl er
+     als Modell schon vorlag. Gemessen wird das Verhältnis im selben Lauf —
+     mit beiden Einstellungen gegen ohne —, damit der Rechner herausfällt.
+     Bei gerissener Grenze bis zu dreimal, der beste Lauf zählt.
+     Gemessen am 2026-12-13: vorher 4,8- bis 7,9-mal so lang, nach dem
+     Umschreiben in einem Durchgang am einmal zerlegten Text 0,7- bis 1,1-mal. */
+  const GRENZE = 1.6;
+  let basis = 'SourceTables:\n  Sys:\n';
+  for(let i = 0; i < 400; i++){
+    basis += `    Tab_${i}:\n      attributes:\n`;
+    for(let j = 0; j < 8; j++) basis += `      - name: Spalte_${j}\n`;
+    if(i) basis += `      relationships:\n      - to: Sys.Tab_${i - 1}\n        name: Vorgaenger\n`;
+  }
+  let delta = 'SourceTables:\n  Sys:\n';
+  for(let i = 0; i < 400; i += 4){
+    delta += `    TAB_${i}:\n      attributes:\n`;
+    for(let j = 0; j < 9; j++) delta += `      - name: SPALTE_${j}\n`;
+  }
+  const dauer = async sw=>{
+    S.schreibweisen = {unterscheiden:true, quelle:'', go:''};
+    await api.loadYaml(GO, 'go.yaml');
+    api.setMode('komplett');
+    S.quellenAn = true;
+    api.loadQuellen(basis, 'gross.yaml');
+    S.schreibweisen = sw;
+    const t0 = Date.now();
+    api.loadQuellDelta(delta);
+    return Date.now() - t0;
+  };
+  const quoten = [];
+  let mit, ohne;
+  do {
+    ohne = await dauer({unterscheiden:true, quelle:'', go:''});
+    mit = await dauer({unterscheiden:false, quelle:'wort', go:''});
+    quoten.push(mit / ohne);
+  } while(quoten.length < 3 && Math.min(...quoten) >= GRENZE);
+  const q = Math.min(...quoten);
+  t(`mit Schreibweise und Kunde = KUNDE höchstens ${GRENZE}-mal so lang wie ohne`, q < GRENZE,
+    quoten.map(x => x.toFixed(2)).join(' / ') + ` (zuletzt ${mit} ms gegen ${ohne} ms)`);}
+
 console.log('== Bestand der Geschäftsobjekte anpassen ==');
 {
   await frisch();

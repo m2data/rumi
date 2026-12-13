@@ -263,9 +263,13 @@ function pfFeldZeilen(rolle, f, col, e, alt){
    verantwortet, bleiben an ihrem Platz stehen. */
 function goObjektAendern(text, name, e, alt, zerleger = splitBusinessObjects){
   const B = zerleger(text);
-  if(!B) return null;
+  return B && goObjektAendernIn(B, name, e, alt) ? pfZusammen(B) : null;
+}
+/* Dasselbe am schon zerlegten Text (B): mehrere Eingriffe hintereinander
+   zerlegen ihn so nur einmal. false, wenn es das Objekt nicht gibt. */
+function goObjektAendernIn(B, name, e, alt){
   const idx = B.blocks.findIndex(b => b.name === name);
-  if(idx < 0) return null;
+  if(idx < 0) return false;
   const blk = B.blocks[idx];
   const F = splitObjectFields(blk.lines);
   const col = F.fieldCol != null ? F.fieldCol : yCol(blk.lines[0]) + 2;
@@ -299,7 +303,7 @@ function goObjektAendern(text, name, e, alt, zerleger = splitBusinessObjects){
   });
   zeilen.push(...nachspann);
   blk.lines = zeilen;
-  return pfZusammen(B);
+  return true;
 }
 
 /* Verweise auf ein Objekt in einem fremden Block umschreiben (`nach`) oder die
@@ -374,16 +378,23 @@ function pfVerweise(lines, von, nach, system){
 function goUmbenennen(text, alt, neu, zerleger = splitBusinessObjects){
   const B = zerleger(text);
   if(!B) return null;
+  goUmbenennenIn(B, alt, neu);
+  return pfZusammen(B);
+}
+/* Dasselbe am schon zerlegten Text (B). Ein Verweis auf alt nennt immer
+   dessen Namensteil (ohne System) — ein Block, in dem der nirgends steht,
+   wird darum gar nicht erst zerlegt. */
+function goUmbenennenIn(B, alt, neu){
   const kopf = B.kopfName ? B.kopfName(neu) : neu;
+  const teil = B.kopfName ? B.kopfName(alt) : alt;
   B.blocks.forEach(b=>{
     if(b.name === alt){
       b.lines = [b.lines[0].replace(/^(\s*)"?[^":]+"?\s*:/, '$1' + kopf + ':'), ...b.lines.slice(1)];
       b.name = neu;
     }
-    b.lines = pfVerweise(b.lines, alt, neu, b.system);
+    if(b.lines.some(l => l.includes(teil))) b.lines = pfVerweise(b.lines, alt, neu, b.system);
   });
   if(B.umhaengen) B.umhaengen(neu);
-  return pfZusammen(B);
 }
 
 /* Löschen nimmt den Block heraus und mit ihm die Beziehungen, die auf ihn

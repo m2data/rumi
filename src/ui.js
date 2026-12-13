@@ -1695,7 +1695,7 @@ function mergeGoText(baseText, deltaText){
   return {text: [...B.pre, ...body, ...B.post].join('\n'), added, merged};
 }
 function loadDelta(text){
-  const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.yamlText));
+  const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.model));
   if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden'); return; }
   S.model = buildModel(merged.text);
   S.yamlText = merged.text;
@@ -1762,7 +1762,7 @@ function loadQuellen(text, name){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
-  text = swEinlesen(text, 'quelle', S.quellModell ? quellTextAkt() : null);
+  text = swEinlesen(text, 'quelle', S.quellModell || null);
   const altTabellen = S.quellModell ? S.quellModell.objects : {};
   S.quellText = text;
   S.quellFileName = name || 'quelltabellen.yaml';
@@ -1855,7 +1855,7 @@ function loadQuellDelta(text){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
-  const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', quellTextAkt()));
+  const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', S.quellModell));
   if(!m){ toast('Keine Quelltabellen in der Datei gefunden'); return; }
   S.quellText = m.text;
   quellModellBauen();
