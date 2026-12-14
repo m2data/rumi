@@ -334,7 +334,7 @@ li.grouphead{display:flex;align-items:center;gap:6px;list-style:none}
 .ad-eig{font-family:var(--mono);font-size:10px;color:var(--muted);flex:none}
 .ad-q{font-family:var(--mono);font-size:10px;color:var(--muted);padding:2px 0 0 22px}
 .ad-q.anders{color:var(--warn)}
-/* Beziehungen wählen: eine Zeile je Beziehung, Ziel außerhalb des Diagramms ausgegraut */
+/* Verknüpfte Objekte wählen: eine Zeile je Beziehung, Ziel außerhalb des Diagramms ausgegraut */
 #bezDlg .modal-tools{gap:6px}
 #bezDlg .bd-alle{margin-right:auto}
 #bezDlgListe{max-height:60vh;overflow-y:auto}

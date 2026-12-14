@@ -1,5 +1,5 @@
 /* =====================================================================
-   14 — Beziehungen wählen
+   14 — Verknüpfte Objekte wählen
    Welche Beziehungen eines Objekts das Diagramm zeigt: eine Zeile je
    Beziehung (aus- und eingehend), mit Beziehungsname, Objekt am anderen Ende
    und Kardinalität. Ein Haken heißt „im Diagramm zu sehen". Steht das Objekt
@@ -21,7 +21,7 @@ function beziehungsDialogAuf(id){
     const anderes = S.graph.byId.get(e.from === id ? e.to : e.from);
     return {e, anderes, ein: e.from !== id};
   }).sort((a, b)=> a.ein - b.ein || a.anderes.name.localeCompare(b.anderes.name, 'de'));
-  $('bezDlgTitel').textContent = 'Beziehungen — ' + A.name;
+  $('bezDlgTitel').textContent = 'Verknüpfte Objekte — ' + A.name;
   $('bezDlgListe').innerHTML = zeilen.map(({e, anderes, ein})=>{
     const drin = !A.hidden && !anderes.hidden;
     const an = drin && !aus.has(edgeKey(e));

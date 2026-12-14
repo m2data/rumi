@@ -471,7 +471,7 @@ console.log('== Kontextmenü am Objekt ==');
     t('Rechtsklick auf den Kasten öffnet das Menü und markiert das Objekt',
       ctx().classList.contains('open') && S.sel.has(obj.id) && ev1.defaultPrevented,
       'open=' + ctx().classList.contains('open') + ' sel=' + [...S.sel].join(','));
-    t('ohne „Bearbeiten" nur Ausblenden, Verknüpfte, Beziehungen wählen und Export',
+    t('ohne „Bearbeiten" nur Ausblenden, Verknüpfte, Verknüpfte Objekte wählen und Export',
       eintraege() === 'hide,related,bezdlg,export', eintraege());
 
     S.pflegeAn = true;

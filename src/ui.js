@@ -409,7 +409,7 @@ function setAllVisible(on){
    BT umgekehrt, LR: 1 links / n rechts, RL umgekehrt. Nur noch nicht enthaltene
    (versteckte) Objekte werden eingeblendet und platziert; vorhandene bleiben.
    Ohne wahl kommen alle Beziehungen des Objekts ins Bild, auch eigens
-   ausgeblendete. Mit wahl (Menge von edgeKey, „Beziehungen wählen …") nur die
+   ausgeblendete. Mit wahl (Menge von edgeKey, „Verknüpfte Objekte wählen …") nur die
    gewählten samt ihren Objekten; nicht gewählte, die gerade zu sehen sind,
    werden ausgeblendet — ihre Objekte bleiben. */
 function addRelated(id, wahl){
@@ -548,7 +548,7 @@ function renderDetails(){
        ${pflegeErlaubt() ? `<button class="relbtn edit" data-edit="1" title="Name, Domain, Beschreibung, Schlüssel, Quellen, Attribute und Beziehungen dieses Objekts ändern">Bearbeiten</button>` : ''}
        ${pflegeErlaubt() && !tabelle ? `<button class="relbtn" data-attrdlg="1" title="Attribute aus mehreren Quellen zusammenführen, wieder trennen und umbenennen">Attribute zusammenführen …</button>` : ''}
        <button class="relbtn" data-related="1" title="Alle über Beziehungen verknüpften Objekte und alle Beziehungen dieses Objekts einblenden">Verknüpfte Objekte ins Diagramm holen</button>
-       <button class="relbtn" data-bezdlg="1" title="Einzelne Beziehungen dieses Objekts samt ihrem Ziel ein- oder ausblenden">Beziehungen wählen …</button>
+       <button class="relbtn" data-bezdlg="1" title="Einzelne Beziehungen dieses Objekts samt ihrem Ziel ein- oder ausblenden">Verknüpfte Objekte wählen …</button>
        ${tabelle ? `<dl class="kv"><dt>Tabelle</dt><dd>${esc(o.tabelle || o.name)}</dd></dl>
        <dl class="kv"><dt>Quellsystem</dt><dd>${o.system ? esc(o.system) : '—'}</dd></dl>
        <dl class="kv"><dt>Geschäftsobjekt</dt><dd>${o.bo ? esc(o.bo) : '—'}</dd></dl>` : ''}
@@ -1260,7 +1260,7 @@ function ctxMenuOeffnen(n, x, y){
   m.innerHTML =
     (list.length ? `<button data-ctx="hide">${list.length > 1 ? list.length + ' Objekte ausblenden' : 'Ausblenden'}</button>` : '')
     + (einzeln && !n.hidden ? `<button data-ctx="related">Verknüpfte Objekte ins Diagramm holen</button>`
-        + `<button data-ctx="bezdlg">Beziehungen wählen …</button>` : '')
+        + `<button data-ctx="bezdlg">Verknüpfte Objekte wählen …</button>` : '')
     + (einzeln && pflegeErlaubt()
         ? `<button data-ctx="edit">Bearbeiten …</button>`
           + (S.mode !== 'quellen' ? `<button data-ctx="attrdlg">Attribute zusammenführen …</button>` : '')

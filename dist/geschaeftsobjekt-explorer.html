@@ -353,7 +353,7 @@ li.grouphead{display:flex;align-items:center;gap:6px;list-style:none}
 .ad-eig{font-family:var(--mono);font-size:10px;color:var(--muted);flex:none}
 .ad-q{font-family:var(--mono);font-size:10px;color:var(--muted);padding:2px 0 0 22px}
 .ad-q.anders{color:var(--warn)}
-/* Beziehungen wählen: eine Zeile je Beziehung, Ziel außerhalb des Diagramms ausgegraut */
+/* Verknüpfte Objekte wählen: eine Zeile je Beziehung, Ziel außerhalb des Diagramms ausgegraut */
 #bezDlg .modal-tools{gap:6px}
 #bezDlg .bd-alle{margin-right:auto}
 #bezDlgListe{max-height:60vh;overflow-y:auto}
@@ -831,11 +831,11 @@ button.mlink:hover, button.mgi-obj:hover{color:var(--obj);text-decoration-color:
   </div>
 </div>
 
-<!-- Beziehungen wählen: welche Beziehungen eines Objekts das Diagramm zeigt;
+<!-- Verknüpfte Objekte wählen: welche Beziehungen eines Objekts das Diagramm zeigt;
      der Inhalt entsteht beim Öffnen (beziehungsdialog.js). -->
 <div class="modal" id="bezDlg" hidden>
   <div class="modal-box ad-box" role="dialog" aria-modal="true" aria-labelledby="bezDlgTitel">
-    <h2 id="bezDlgTitel">Beziehungen wählen</h2>
+    <h2 id="bezDlgTitel">Verknüpfte Objekte wählen</h2>
     <div id="bezDlgListe"></div>
     <div class="modal-tools">
       <button class="hd-btn bd-alle" id="bezAlle">Alle</button>
@@ -8886,7 +8886,7 @@ $('attrOk').addEventListener('click', adUebernehmen);
 $('attrAbbruch').addEventListener('click', attributDialogZu);
 $('attrDlg').addEventListener('click', ev=>{ if(ev.target === $('attrDlg')) attributDialogZu(); });
 /* =====================================================================
-   14 — Beziehungen wählen
+   14 — Verknüpfte Objekte wählen
    Welche Beziehungen eines Objekts das Diagramm zeigt: eine Zeile je
    Beziehung (aus- und eingehend), mit Beziehungsname, Objekt am anderen Ende
    und Kardinalität. Ein Haken heißt „im Diagramm zu sehen". Steht das Objekt
@@ -8908,7 +8908,7 @@ function beziehungsDialogAuf(id){
     const anderes = S.graph.byId.get(e.from === id ? e.to : e.from);
     return {e, anderes, ein: e.from !== id};
   }).sort((a, b)=> a.ein - b.ein || a.anderes.name.localeCompare(b.anderes.name, 'de'));
-  $('bezDlgTitel').textContent = 'Beziehungen — ' + A.name;
+  $('bezDlgTitel').textContent = 'Verknüpfte Objekte — ' + A.name;
   $('bezDlgListe').innerHTML = zeilen.map(({e, anderes, ein})=>{
     const drin = !A.hidden && !anderes.hidden;
     const an = drin && !aus.has(edgeKey(e));
@@ -9348,7 +9348,7 @@ function setAllVisible(on){
    BT umgekehrt, LR: 1 links / n rechts, RL umgekehrt. Nur noch nicht enthaltene
    (versteckte) Objekte werden eingeblendet und platziert; vorhandene bleiben.
    Ohne wahl kommen alle Beziehungen des Objekts ins Bild, auch eigens
-   ausgeblendete. Mit wahl (Menge von edgeKey, „Beziehungen wählen …") nur die
+   ausgeblendete. Mit wahl (Menge von edgeKey, „Verknüpfte Objekte wählen …") nur die
    gewählten samt ihren Objekten; nicht gewählte, die gerade zu sehen sind,
    werden ausgeblendet — ihre Objekte bleiben. */
 function addRelated(id, wahl){
@@ -9487,7 +9487,7 @@ function renderDetails(){
        ${pflegeErlaubt() ? `<button class="relbtn edit" data-edit="1" title="Name, Domain, Beschreibung, Schlüssel, Quellen, Attribute und Beziehungen dieses Objekts ändern">Bearbeiten</button>` : ''}
        ${pflegeErlaubt() && !tabelle ? `<button class="relbtn" data-attrdlg="1" title="Attribute aus mehreren Quellen zusammenführen, wieder trennen und umbenennen">Attribute zusammenführen …</button>` : ''}
        <button class="relbtn" data-related="1" title="Alle über Beziehungen verknüpften Objekte und alle Beziehungen dieses Objekts einblenden">Verknüpfte Objekte ins Diagramm holen</button>
-       <button class="relbtn" data-bezdlg="1" title="Einzelne Beziehungen dieses Objekts samt ihrem Ziel ein- oder ausblenden">Beziehungen wählen …</button>
+       <button class="relbtn" data-bezdlg="1" title="Einzelne Beziehungen dieses Objekts samt ihrem Ziel ein- oder ausblenden">Verknüpfte Objekte wählen …</button>
        ${tabelle ? `<dl class="kv"><dt>Tabelle</dt><dd>${esc(o.tabelle || o.name)}</dd></dl>
        <dl class="kv"><dt>Quellsystem</dt><dd>${o.system ? esc(o.system) : '—'}</dd></dl>
        <dl class="kv"><dt>Geschäftsobjekt</dt><dd>${o.bo ? esc(o.bo) : '—'}</dd></dl>` : ''}
@@ -10199,7 +10199,7 @@ function ctxMenuOeffnen(n, x, y){
   m.innerHTML =
     (list.length ? `<button data-ctx="hide">${list.length > 1 ? list.length + ' Objekte ausblenden' : 'Ausblenden'}</button>` : '')
     + (einzeln && !n.hidden ? `<button data-ctx="related">Verknüpfte Objekte ins Diagramm holen</button>`
-        + `<button data-ctx="bezdlg">Beziehungen wählen …</button>` : '')
+        + `<button data-ctx="bezdlg">Verknüpfte Objekte wählen …</button>` : '')
     + (einzeln && pflegeErlaubt()
         ? `<button data-ctx="edit">Bearbeiten …</button>`
           + (S.mode !== 'quellen' ? `<button data-ctx="attrdlg">Attribute zusammenführen …</button>` : '')

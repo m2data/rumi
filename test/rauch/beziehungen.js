@@ -1,7 +1,7 @@
 /* Rauchtest: Beziehungen gezielt aus- und einblenden. Eine gewählte Kante
    verschwindet mit Entf aus dem Diagramm, ihre Objekte bleiben. Zurück kommt
    sie über „Verknüpfte Objekte ins Diagramm holen" (alle) oder den Dialog
-   „Beziehungen wählen …", der je Beziehung Namen und Objekt zeigt und Ziele
+   „Verknüpfte Objekte wählen …", der je Beziehung Namen und Objekt zeigt und Ziele
    außerhalb des Diagramms ausgegraut. */
 const {bootApp, makeT} = require('./start');
 
@@ -83,7 +83,7 @@ console.log('== „Verknüpfte Objekte ins Diagramm holen" holt alle Beziehungen
   t('die ausgeblendete Kante ist wieder da', sichtbar('Auftrag', 'Kunde'));
 }
 
-console.log('== Dialog „Beziehungen wählen …" ==');
+console.log('== Dialog „Verknüpfte Objekte wählen …" ==');
 {
   // Rechnung aus dem Diagramm nehmen: ihr Ziel ist dann „nicht im Diagramm"
   api.setSelection(['o:Rechnung']); taste('Delete');
@@ -141,7 +141,7 @@ console.log('== Kontextmenü bietet den Dialog ==');
   const kasten = $('nodes').querySelector('[data-id="o:Auftrag"]');
   if(kasten){
     dispatch(kasten, 'contextmenu', {clientX:10, clientY:10, button:2});
-    t('Eintrag „Beziehungen wählen …"', !!$('ctxMenu').querySelector('[data-ctx="bezdlg"]'));
+    t('Eintrag „Verknüpfte Objekte wählen …"', ($('ctxMenu').querySelector('[data-ctx="bezdlg"]') || {}).textContent === 'Verknüpfte Objekte wählen …');
   } else t('Kasten im Diagramm gefunden', false);
 }
 

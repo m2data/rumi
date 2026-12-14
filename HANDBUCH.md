@@ -174,7 +174,7 @@ Bereits sichtbare Objekte bleiben, wo sie sind. Eigens ausgeblendete
 Beziehungen des Objekts kommen dabei ebenfalls zurück. So baut man sich Schritt
 für Schritt einen Ausschnitt auf, statt mit allen Objekten anzufangen.
 
-**„Beziehungen wählen …"** öffnet eine Liste aller Beziehungen des Objekts,
+**„Verknüpfte Objekte wählen …"** öffnet eine Liste aller Beziehungen des Objekts,
 ausgehende (→) und eingehende (←), je Zeile mit **Beziehungsname**,
 **Geschäftsobjekt** am anderen Ende und Kardinalität. Ein Häkchen heißt: im
 Diagramm zu sehen. Steht das Objekt am anderen Ende noch nicht im Diagramm, ist
@@ -205,7 +205,7 @@ ist mit Strg+Z rückgängig zu machen und wird mit der Anordnung gespeichert:
 | Objekt einblenden | Häkchen in der Objektliste setzen (bei einer Suche auch ausgeblendete Treffer) |
 | **Beziehung ausblenden** | Kante im Diagramm anklicken (oder in den Details „Kante") und **Entf** — beide Objekte bleiben stehen |
 | Alle Nachbarn holen | „Verknüpfte Objekte ins Diagramm holen" (Details, Kontextmenü): alle verbundenen Objekte und alle Beziehungen des Objekts |
-| **Beziehungen einzeln wählen** | „Beziehungen wählen …" (Details, Kontextmenü): Liste mit Beziehungsname und Geschäftsobjekt, Ziele außerhalb des Diagramms ausgegraut |
+| **Verknüpfte Objekte einzeln wählen** | „Verknüpfte Objekte wählen …" (Details, Kontextmenü): Liste mit Beziehungsname und Geschäftsobjekt, Ziele außerhalb des Diagramms ausgegraut |
 | Quelle, Domäne, Geschäftsobjekt als eigener Kasten | Einstellungen, siehe Kapitel 3 |
 | Was im Kasten steht | Inhalt-Menü, siehe Kapitel 10 |
 | Linienführung | Kanten von Hand, siehe Kapitel 9 |
@@ -398,7 +398,7 @@ angehakt sind die Objekte, die *dieses* Diagramm zeigt. Häkchen setzen holt ein
 Objekt hinzu, Häkchen entfernen nimmt es aus dem Diagramm (nicht aus dem
 Modell). Neu hinzugekommene Kästen werden unter die schon platzierten gesetzt,
 damit die bestehende Anordnung liegen bleibt. Auch „Verknüpfte Objekte ins
-Diagramm holen" und „Beziehungen wählen …" (Reiter Details) arbeiten hier je
+Diagramm holen" und „Verknüpfte Objekte wählen …" (Reiter Details) arbeiten hier je
 Diagramm; eine mit Entf ausgeblendete Beziehung fehlt nur in diesem Diagramm.
 
 Anordnen, Kanten umlenken und die Suche funktionieren wie in der
@@ -707,7 +707,7 @@ Objekte das Häkchen wieder setzen oder `Anzeigen: alle` wählen. Strg+Z geht
 auch.
 
 **Eine Beziehung fehlt, obwohl beide Objekte zu sehen sind.** Sie wurde mit
-`Entf` ausgeblendet. Eines der beiden Objekte wählen und „Beziehungen wählen …"
+`Entf` ausgeblendet. Eines der beiden Objekte wählen und „Verknüpfte Objekte wählen …"
 öffnen: dort das Häkchen wieder setzen — oder „Verknüpfte Objekte ins Diagramm
 holen", das alle Beziehungen des Objekts zurückbringt.
 
