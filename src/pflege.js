@@ -1059,7 +1059,7 @@ function goMetaAendern(text, werte){
    bearbeiten". Beides zusammen ist ein Schritt im Verlauf. */
 function lizenzAuf(){
   closeMenus();
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   $('lizenzAn').checked = S.lizenzAn;
   META_FELDER.forEach(({feld, id})=>{
     $(id).value = S.model.meta[feld] == null ? '' : String(S.model.meta[feld]);

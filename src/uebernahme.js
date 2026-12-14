@@ -364,7 +364,7 @@ const uebernahmeText = r => `Übernahme: ${r.angelegt} angelegt, ${r.aktualisier
    „… → Quelltabellen als Geschäftsobjekte übernehmen" ('ohneGo'): ein
    Schritt im Verlauf, ohne Änderung keiner. */
 function uebernahmeAusfuehren(art){
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   const r = goAusQuellenUebernehmen(undefined, art);
   if(r.geaendert){
     renderMessages(); syncLayoutMenu();

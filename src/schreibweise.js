@@ -186,7 +186,7 @@ function swDiagrammeEinlesen(text, art){
    Herkunft an den Geschäftsobjekten. Ein Schritt im Verlauf. */
 function bestandAnpassen(art){
   const quelle = art === 'quelle';
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   if(!(quelle ? S.quellPflegeAn : S.pflegeAn)){
     toast(quelle ? 'Erst „Quelltabellen bearbeiten" einschalten' : 'Erst „Geschäftsobjekte bearbeiten" einschalten'); return;
   }

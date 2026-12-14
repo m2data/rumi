@@ -559,6 +559,11 @@ console.log('== Ein offenes Formular blockiert das Sichern ==');
   t('der Dateidialog kommt gar nicht erst', gefragt === false);
   t('stattdessen ein Hinweis auf das offene Formular',
     toastEl.textContent.includes('Bearbeiten-Formular'), toastEl.textContent);
+  {
+    const zeile = [...toastEl.querySelectorAll('.toast-msg')]
+      .find(z => /Bearbeiten-Formular/.test(z.textContent));
+    t('der Hinweis bleibt bis zum OK', !!(zeile && zeile.querySelector('.toast-ok')), toastEl.innerHTML);
+  }
   dispatch($('pfCancel'), 'click', {});
   await api.speichernInDatei();
   t('nach dem Abbrechen wird gesichert', gefragt === true);

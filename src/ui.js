@@ -1302,8 +1302,9 @@ function quellDiagrammeYaml(){
 }
 
 /* Meldungen unten im Bild. Jede Meldung eines Lade- oder Speichervorgangs
-   (BIS_OK), Erfolg wie Fehler, bleibt stehen, bis sie mit OK bestätigt ist —
-   sonst ginge sie unter, sobald die nächste kommt. Sie stapeln sich, die
+   (BIS_OK), Erfolg wie Fehler, und der Hinweis aufs offene Bearbeiten-
+   Formular bleiben stehen, bis sie mit OK bestätigt sind —
+   sonst ginge eine unter, sobald die nächste kommt. Sie stapeln sich, die
    neueste unten. Kurze Quittungen verschwinden von selbst und ersetzen
    einander. Der Timer sucht seine Zeile über die Kennung: nach standAlsHtml
    sind es neue Knoten. */
@@ -1763,7 +1764,7 @@ function ansichtNeu(opts){
    die Geschäftsobjekte, die nur aus ihnen stammen, mitgelöscht werden; dann
    verlieren auch die übrigen die Herkunft aus diesen Tabellen. */
 function loadQuellen(text, name){
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message, BIS_OK); return; }
   text = swEinlesen(text, 'quelle', S.quellModell || null);
@@ -1856,7 +1857,7 @@ function mergeQuellText(baseText, deltaText){
 }
 
 function loadQuellDelta(text){
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   try{ buildModel(text, 'quelle'); }
   catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message, BIS_OK); return; }
   const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', S.quellModell));
@@ -2018,7 +2019,7 @@ function htmlDateiname(){
 async function speichernInDatei(){
   // Ein offenes Formular steht nur im DOM, nicht im Modell — es stillschweigend
   // zu übergehen sicherte einen Stand ohne die gerade getippten Änderungen.
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   // Den Dateizugriff gibt der Browser nur einer über http(s) geladenen Seite.
   // Direkt aus einer Datei geöffnet (file://) fehlt er — dann bleibt der
   // Download, und der Grund gehört benannt statt verschwiegen.
@@ -2089,7 +2090,7 @@ const goKandidaten = namen => namen.filter(n => /\.ya?ml$/i.test(n)
    gespeicherten Bearbeitungen erhalten, die loadUebersicht verwürfe. Ist eine
    Datei falsch, wird nichts geladen und der bisherige Stand bleibt. */
 async function projektLaden(dateien, ordnerName){
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return false; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return false; }
   const nachName = new Map(dateien.map(f => [f.name, f]));
   let kand = goKandidaten([...nachName.keys()]);
   if(kand.length > 1){
@@ -2177,7 +2178,7 @@ $('projektInput').addEventListener('change', async e=>{
 });
 
 async function projektSpeichern(){
-  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
+  if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen', BIS_OK); return; }
   const dateien = projektDateien();
   let ziel = null;
   // Chrome/Edge: der Dialog fragt jedes Mal, mit dem bisherigen Ordner als Vorschlag
