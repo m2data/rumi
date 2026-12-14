@@ -1697,7 +1697,9 @@ function mergeGoText(baseText, deltaText){
 function loadDelta(text){
   const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.model));
   if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden'); return; }
+  const alt = S.model;
   S.model = buildModel(merged.text);
+  domaenenNachziehen(alt, S.model);
   S.yamlText = merged.text;
   quellModellBauen();
   renderMessages(); syncLayoutMenu();
@@ -1944,8 +1946,10 @@ async function loadYaml(text, name, preset){
     // Die mitgelieferte Übersicht gehört nur zum mitgelieferten Beispielmodell.
     // Ein anderes Modell ohne Hierarchie beginnt leer — sonst erschiene sie, sobald
     // es ein gleichnamiges Objekt (Kunde) hat, wie eine eigene, alte Hierarchie.
-    if(!S.bereiche.hierarchie.outlineText && istBeispielmodell(text))
-      S.bereiche.hierarchie.outlineText = DEFAULT_UEBERSICHT;
+    // Jedes andere ohne Hierarchie bekommt „Überblick" und je Domäne ein Diagramm.
+    if(!S.bereiche.hierarchie.outlineText)
+      S.bereiche.hierarchie.outlineText = istBeispielmodell(text) ? DEFAULT_UEBERSICHT
+        : imBereich('hierarchie', ()=> domaenenUebersicht(model));
     einstellungenAnwenden(!(preset && preset.zusatzfelder));   // vor resetHistory: kein ungesicherter Start
     quellModellBauen();
     modellNameFeld.value = S.modellName;

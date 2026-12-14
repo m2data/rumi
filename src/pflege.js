@@ -475,11 +475,12 @@ function pfIdsUmbenennen(altId, neuId){
    wieder zurück. Ohne Einpassen — beim Tippen soll der Ausschnitt stehen. */
 function pfUebernehmen(text, selId, meldung){
   const quellen = S.mode === 'quellen';
+  const altModell = S.model;
   let modell;
   try{ modell = quellen ? buildModel(text, 'quelle') : buildModel(text); }
   catch(err){ toast('Der geänderte Modelltext ist nicht lesbar: ' + err.message); return false; }
   if(quellen){ S.quellText = text; S.quellModell = modell; }
-  else { S.model = modell; S.yamlText = text; quellModellBauen(); }   // die Zuordnung prüft gegen die neuen Namen
+  else { S.model = modell; S.yamlText = text; quellModellBauen(); domaenenNachziehen(altModell, modell); }   // die Zuordnung prüft gegen die neuen Namen
   S.pflege = null; pfEntwurf = null;
   if(!S.outline) parseOutline();
   renderMessages(); syncLayoutMenu();

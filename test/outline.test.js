@@ -133,6 +133,28 @@ console.log('== Quelltabellen: Diagramme der Quellsysteme ==');
   t('und nicht gezeigt', mehr.roots[0].objekte.every(n => !zwei.objects[n]));
 }
 
+console.log('== Ohne Hierarchie: Überblick und je Domäne ein Diagramm ==');
+{
+  const {api: d, S: ds} = load(['yaml.js', 'model.js', 'hierarchie.js'],
+    ['buildModel', 'buildOutline', 'domaenenUebersicht']);
+  ds.hierShown = {}; ds.hierText = {}; ds.mode = 'hierarchie';
+  const m = d.buildModel('BusinessObjects:\n  A:\n    Domain: D1\n  B:\n    Domain:\n      - D2\n      - D1\n  C:\n    desc: ohne Domäne\n');
+  const text = d.domaenenUebersicht(m);
+  const o = d.buildOutline(text, m);
+  const r = o.roots;
+  t('Wurzeln Überblick, D1, D2', r.map(n => n.name).join(',') === 'Überblick,D1,D2', r.map(n => n.name).join(','));
+  t('Überblick zeigt alle Objekte', (r[0] || {}).objekte + '' === 'A,B,C', (r[0] || {}).objekte);
+  t('D1 zeigt die Objekte mit D1, auch nicht führend', (r[1] || {}).objekte + '' === 'A,B', (r[1] || {}).objekte);
+  t('D2 zeigt B', (r[2] || {}).objekte + '' === 'B', (r[2] || {}).objekte);
+  t('Rundlauf ohne Meldungen', !o.messages.length, o.messages.map(x => x.title).join(' | '));
+  t('Kennzeichnung geschrieben', /^Überblick:\n  alle_objekte: true$/m.test(text) && /^D1:\n  domäne: D1$/m.test(text), text);
+  t('Kennzeichnung gelesen', r[0] && r[0].alleObjekte === true && r[1] && r[1].domaene === 'D1' && !r[0].domaene, JSON.stringify(r[0]));
+  t('leeres Modell ergibt keine Diagramme', d.domaenenUebersicht(d.buildModel('BusinessObjects:\n')) === '');
+  const hand = d.buildOutline('Thema:\n  domain: D1\n  objekte:\n    - A\n', m);
+  t('Kennzeichnung von Hand (domain:)', hand.roots[0].domaene === 'D1' && !hand.messages.length,
+    JSON.stringify(hand.roots[0]) + hand.messages.map(x => x.title).join(' | '));
+}
+
 console.log('\n' + (fail ? `${fail} Prüfung(en) fehlgeschlagen, ${pass} bestanden`
                           : `Alle ${pass} Prüfungen bestanden`));
 process.exit(fail ? 1 : 0);

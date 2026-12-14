@@ -20,6 +20,11 @@ Zur Bedienung siehe das [Benutzerhandbuch](HANDBUCH.md); diese Seite gibt den
   anordenbar; verknüpfte Objekte lassen sich zu einer Auswahl hinzuholen. Im Baum
   lassen sich Diagramme per Ziehen umsortieren und umhängen (obere/untere Kante =
   davor/danach, Mitte = als Unterdiagramm).
+  Kommt ein Modell ohne Hierarchie, entstehen „Überblick" mit allen Objekten
+  und daneben je Domäne ein Diagramm mit deren Objekten. Es sind gewöhnliche
+  Diagramme, nur gekennzeichnet (`alle_objekte`, `domäne`): neue Objekte und
+  neu zugewiesene Domänen kommen auch nach Speichern und Laden hinzu, eine neue
+  Domäne bekommt ein eigenes Diagramm.
 - **Pflegen** – zunächst **ausgeschaltet**: im Menü „Einstellungen" der
   Kopfzeile über „Geschäftsobjekte bearbeiten" einschalten. Dann lassen sich
   Geschäftsobjekte und ihre Beziehungen
@@ -260,6 +265,8 @@ zeigt, seine Beschreibung und seine Unterdiagramme.
 <Diagramm: string>:                          # Name ist zugleich Titel im Baum
   beschreibung: string, optional             # leichtes Markdown
   objekte: list[string], optional            # Objektnamen wie im Modell
+  alle_objekte: true, optional               # neue Objekte kommen hinzu
+  domäne: string, optional                   # neue Objekte dieser Domäne kommen hinzu
   Details: object, optional                  # Unterdiagramme
     <Diagramm: string>: object               # rekursiv gleich aufgebaut
 ```

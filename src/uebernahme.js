@@ -223,7 +223,7 @@ function goAusQuellenUebernehmen(weg, art){
     else r.unveraendert++;
   }
   r.geaendert = text !== S.yamlText;
-  if(r.geaendert){ S.yamlText = text; S.model = buildModel(text); }
+  if(r.geaendert){ const alt = S.model; S.yamlText = text; S.model = buildModel(text); domaenenNachziehen(alt, S.model); }
   return r;
 }
 

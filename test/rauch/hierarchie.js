@@ -519,5 +519,64 @@ console.log('== Baum zählt die eingeblendeten Tabellen eines eigenen Diagramms 
   api.setMode('hierarchie');
 }
 
+console.log('== Ohne Hierarchie: Überblick und Domänen-Diagramme, gepflegt ==');
+{
+  /* Ein Modell ohne Hierarchiebeschreibung bekommt „Überblick" und je Domäne
+     ein Diagramm. Es sind gewöhnliche Diagramme; gekennzeichnet in der YAML,
+     damit neue Objekte und Domänen auch nach Speichern und Laden ankommen. */
+  global.confirm = ()=> true;
+  const GO = 'BusinessObjects:\n  A:\n    Domain: D1\n  B:\n    Domain:\n      - D2\n      - D1\n  C:\n    desc: ohne\n';
+  await api.loadYaml(GO, 'ohne.yaml', {pflegeAn:true});
+  S.pflegeAn = true;
+  api.setMode('hierarchie');
+  const H = ()=> S.bereiche.hierarchie;
+  const wurzeln = ()=> H().outline.roots.map(r => r.name).join(',');
+  const objs = name => { const n = H().outline.roots.find(r => r.name === name); return n ? n.objekte.join(',') : '–'; };
+  t('Wurzeln Überblick, D1, D2', wurzeln() === 'Überblick,D1,D2', wurzeln());
+  t('gezeigt wird der Überblick mit allen', S.hierSel === 'Überblick'
+    && S.graph.nodes.filter(n => !n.hidden && n.kind === 'object').map(n => n.name).sort().join(',') === 'A,B,C', S.hierSel);
+  t('der geladene Stand gilt als gesichert', !api.ungesichert());
+
+  api.pflegeObjektNeu('E');
+  t('neues Objekt kommt in den Überblick', objs('Überblick') === 'A,B,C,E', objs('Überblick'));
+  t('… und in kein Domänendiagramm', objs('D1') === 'A,B' && objs('D2') === 'B', objs('D1') + ' / ' + objs('D2'));
+
+  const domain = (name, wert)=>{ api.pflegeStart('o:' + name); document.getElementById('pfDomain').value = wert; api.pflegeSpeichern(); };
+  domain('E', 'D1');
+  t('nachgetragene Domäne: Objekt kommt ins Domänendiagramm', objs('D1') === 'A,B,E', objs('D1'));
+  domain('E', 'D1, D3');
+  t('neue Domäne: neues Diagramm daneben', wurzeln() === 'Überblick,D1,D2,D3' && objs('D3') === 'E', wurzeln() + ' / ' + objs('D3'));
+
+  api.outlineDelete('D2');
+  domain('A', 'D1, D2');
+  t('ein gelöschtes Domänendiagramm kommt nicht wieder', wurzeln() === 'Überblick,D1,D3', wurzeln());
+
+  api.selectDiagram('Überblick');
+  S.hierShown['Überblick'] = ['o:B', 'o:C', 'o:E'];      // A ausgeblendet
+  api.pflegeObjektNeu('F');
+  api.selectDiagram('Überblick');
+  const sicht = S.graph.nodes.filter(n => !n.hidden && n.kind === 'object').map(n => n.name).sort().join(',');
+  t('Neues wird sichtbar, Ausgeblendetes bleibt verborgen', sicht === 'B,C,E,F', sicht);
+
+  api.outlineRename('Überblick', 'Alles');
+  api.pflegeObjektNeu('G');
+  t('umbenannt wird weiter gepflegt', wurzeln().startsWith('Alles,') && /(^|,)G$/.test(objs('Alles')), wurzeln() + ' / ' + objs('Alles'));
+
+  const yaml = H().outlineText;
+  api.loadUebersicht(yaml);
+  api.pflegeObjektNeu('H');
+  domain('H', 'D1');
+  t('nach erneutem Laden weiter gepflegt', /(^|,)H$/.test(objs('Alles')) && /(^|,)H$/.test(objs('D1')), objs('Alles') + ' / ' + objs('D1'));
+
+  api.loadUebersicht('Eigen:\n  objekte:\n    - A\n');
+  api.pflegeObjektNeu('J');
+  domain('J', 'D9');
+  t('eine geladene Hierarchie ersetzt die automatischen und bekommt keine untergeschoben',
+    wurzeln() === 'Eigen' && objs('Eigen') === 'A', wurzeln() + ' / ' + objs('Eigen'));
+
+  await api.loadYaml(GO, 'mit.yaml', {uebersichtText: 'Thema:\n  objekte:\n    - A\n'});
+  t('eine mitgelieferte Hierarchie hat Vorrang', wurzeln() === 'Thema', wurzeln());
+}
+
 finish();
 })();

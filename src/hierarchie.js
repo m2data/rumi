@@ -38,11 +38,17 @@ function buildOutline(text, model){
     const kinder = (kinderRaw && typeof kinderRaw === 'object' && !Array.isArray(kinderRaw))
       ? Object.entries(kinderRaw).map(([k, v]) => node(k, v, pfad.concat(name)))
       : [];
-    return {
+    const knoten = {
       id, name,
       beschreibung: def.beschreibung || def.text || def.description || '',
       objekte, kinder
     };
+    // Gepflegte Diagramme: neue Objekte bzw. Objekte einer Domäne kommen hinzu
+    const alle = def.alle_objekte ?? def.all_objects;
+    if(alle === true || alle === 'true') knoten.alleObjekte = true;
+    const dom = def['domäne'] ?? def.domaene ?? def.domain;
+    if(dom != null && dom !== '') knoten.domaene = String(dom);
+    return knoten;
   }
 
   const roots = (doc && typeof doc === 'object' && !Array.isArray(doc))
@@ -102,6 +108,8 @@ function outlineToYaml(roots){
     if(node.auto) return;                  // aus dem Modell berechnet, gehört nicht in die Datei
     const pad = '  '.repeat(ind);
     lines.push(`${pad}${node.name}:`);   // Namen sind Map-Schlüssel: roh (der Leser entquotet Schlüssel nicht)
+    if(node.alleObjekte) lines.push(`${pad}  alle_objekte: true`);
+    if(node.domaene) lines.push(`${pad}  domäne: ${skalar(node.domaene)}`);
     const txt = diagramText(node);
     // als Block wie die Beschreibungen der Objekte; was so nicht verlustfrei ginge, maskiert
     if(txt) lines.push(...(yBlock(pad.length + 2, 'beschreibung', txt) || [`${pad}  beschreibung: ${q(txt)}`]));
@@ -249,6 +257,63 @@ function quellsystemKnoten(modell){
     kinder: systeme.map(s => ({id: QS_WURZEL + '›' + s, name: s, auto: true, beschreibung: '',
       objekte: tabellen.filter(o => o.system === s).map(o => o.name), kinder: []}))
   };
+}
+
+/* Ohne Hierarchiebeschreibung: „Überblick" mit allen Geschäftsobjekten und
+   daneben je Domäne ein Diagramm mit deren Objekten (auch nicht führend).
+   Gewöhnliche Diagramme, nur gekennzeichnet (alle_objekte, domäne), damit
+   domaenenNachziehen sie auch nach Speichern und Laden weiter füllt. */
+const UEBERBLICK = 'Überblick';
+function domaenenUebersicht(modell){
+  const objs = Object.values(modell.objects);
+  if(!objs.length) return '';
+  const domaenen = [...new Set(objs.flatMap(o => o.domains))].sort((a, b)=> a.localeCompare(b, 'de'));
+  const knoten = (name, objekte, kennung)=> Object.assign({id: name, name, beschreibung: '', objekte, kinder: []}, kennung);
+  return outlineToYaml([
+    knoten(UEBERBLICK, objs.map(o => o.name), {alleObjekte: true}),
+    ...domaenen.map(d => knoten(d, objs.filter(o => o.domains.includes(d)).map(o => o.name), {domaene: d}))
+  ]);
+}
+
+/* Nach einer Änderung am Geschäftsobjekt-Modell die gekennzeichneten
+   Diagramme der Hierarchie nachziehen — nur hinzufügen: ein neues Objekt in
+   jedes mit alle_objekte, eine neue Domäne eines Objekts in jedes mit dieser
+   domäne. Eine Domäne, die es vorher gar nicht gab, bekommt ein eigenes
+   Diagramm — aber nur in einer Hierarchie mit Kennzeichnungen, und eine
+   gelöschte, weiter benutzte Domäne kommt nicht wieder. Ablage und Verlauf
+   sind Sache des Aufrufers. */
+function domaenenNachziehen(alt, neu){
+  if(!alt || !neu) return;
+  imBereich('hierarchie', ()=>{
+    if(!S.outline) parseOutline();
+    const flat = outlineFlat(S.outline.roots);
+    if(!flat.some(n => n.alleObjekte || n.domaene)) return;
+    const vorher = new Set(Object.values(alt.objects).flatMap(o => o.domains));
+    const auftraege = [];                  // [Diagramm oder Domäne für ein neues, Objekt]
+    Object.values(neu.objects).forEach(o=>{
+      const a = alt.objects[o.name];
+      if(!a) flat.filter(n => n.alleObjekte).forEach(n => auftraege.push([n, o.name]));
+      o.domains.filter(d => !a || !a.domains.includes(d)).forEach(d=>{
+        const ziele = flat.filter(n => n.domaene === d);
+        if(ziele.length) ziele.forEach(n => auftraege.push([n, o.name]));
+        else if(!vorher.has(d) && !S.outline.roots.some(r => r.name === d)) auftraege.push([d, o.name]);
+      });
+    });
+    if(!auftraege.length) return;
+    bakeOverlays();                        // ausgeblendete bleiben weg, die Liste ist die sichtbare Menge
+    let geaendert = false;
+    auftraege.forEach(([ziel, name])=>{
+      let n = ziel;
+      if(typeof ziel === 'string'){
+        n = S.outline.roots.find(r => r.domaene === ziel);
+        if(!n){ n = {id: ziel, name: ziel, beschreibung: '', objekte: [], kinder: [], domaene: ziel}; S.outline.roots.push(n); }
+      }
+      if(!n.objekte.includes(name)){ n.objekte.push(name); geaendert = true; }
+    });
+    if(!geaendert) return;
+    reassignIds();
+    S.outlineText = outlineToYaml(S.outline.roots);
+  });
 }
 
 /* ---------- Baum links oben ---------- */
