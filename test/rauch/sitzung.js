@@ -446,6 +446,13 @@ console.log('== Dateien über die Dateifelder laden ==');
   t('und wird zum Modellnamen', S.modellName === 'klein'
     && document.getElementById('modellName').value === 'klein', S.modellName);
   t('das Feld ist danach wieder leer', document.getElementById('fileInput').value === '');
+  {
+    api.undo();                          // eine kurze Quittung danach verdrängt sie nicht
+    const zeile = [...document.getElementById('toast').querySelectorAll('.toast-msg')]
+      .find(z => /2 Objekte geladen/.test(z.textContent));
+    t('die Lademeldung bleibt bis zum OK, auch nach einer kurzen Quittung',
+      !!(zeile && zeile.querySelector('.toast-ok')), document.getElementById('toast').textContent);
+  }
 
   await fuettern('deltaInput', 'delta.yaml',
     'BusinessObjects:\n  Kirsche:\n    domain: Obst\n    business_key: [Name]\n');
@@ -718,11 +725,14 @@ console.log('== Projektordner: alle Dateien auf einmal laden und speichern ==');
   t('der einzelne Positionen-Knopf behält die Diagrammtexte', 'uebersichtText' in api.layoutFile());
   t('danach gilt der Stand als gesichert', !verlassen());
   t('die Meldung nennt den Ordner', /5 Dateien in repo gespeichert/.test(toastText()), toastText());
-  // Regression: mit 2500 ms galt sie als lange Meldung und stand bis zum OK —
-  // noch bei der nächsten Aktion, als gehörte sie zu ihr
-  t('die Erfolgsmeldung verschwindet von selbst',
-    ![...document.getElementById('toast').querySelectorAll('.toast-msg')]
-      .some(z => /gespeichert/.test(z.textContent) && z.querySelector('.toast-ok')), toastText());
+  // Jede Lade- und Speichermeldung bleibt bis zum OK, auch ein Erfolg
+  {
+    const zeile = [...document.getElementById('toast').querySelectorAll('.toast-msg')]
+      .find(z => /5 Dateien in repo gespeichert/.test(z.textContent));
+    t('die Erfolgsmeldung bleibt bis zum OK', !!(zeile && zeile.querySelector('.toast-ok')), toastText());
+    if(zeile) dispatch(zeile.querySelector('.toast-ok'), 'click', {});
+    t('OK nimmt sie weg', !/5 Dateien in repo gespeichert/.test(toastText()), toastText());
+  }
 
   // Weiter im selben Ordner: Strg+S fragt wieder, mit dem offenen Ordner als Vorschlag
   S.graph.byId.get(n.id).x += 40;

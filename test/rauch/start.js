@@ -58,4 +58,11 @@ function makeT(){
   return {t, finish};
 }
 
-module.exports = {bootApp, makeT};
+/* Die unterste, also neueste Meldung. Lade- und Speichermeldungen stapeln
+   sich bis zum OK — der ganze Kasten enthält dann auch ältere. */
+function letzteMeldung(document){
+  const z = document.getElementById('toast').querySelectorAll('.toast-text');
+  return z.length ? z[z.length - 1].textContent : '';
+}
+
+module.exports = {bootApp, makeT, letzteMeldung};

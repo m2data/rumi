@@ -3,7 +3,7 @@
    Hierarchie mit einem Diagramm je Quellsystem und frei angelegten
    Gegenüberstellungen, das Geschäftsobjekt als eigenes Element (einmal je
    Diagramm) und die Pflege über „Quelltabellen bearbeiten". */
-const {bootApp, makeT} = require('./start');
+const {bootApp, makeT, letzteMeldung} = require('./start');
 
 (async ()=>{
 const {S, api, document, dispatch, html} = await bootApp();
@@ -666,7 +666,7 @@ console.log('== Geschäftsobjekt an der Quelltabelle eintippen ==');
   t('Strg+Z nimmt die Zuordnung zurück', S.quellText === vorText && !bo());
 
   speichere('Kunde');
-  t('ein vorhandenes lässt sich ebenso eintippen', bo() === 'Kunde' && !/Übernahme/.test($('toast').textContent), $('toast').textContent);
+  t('ein vorhandenes lässt sich ebenso eintippen', bo() === 'Kunde' && !/Übernahme/.test(letzteMeldung(document)), letzteMeldung(document));
   speichere('');
   t('leer heißt keine Zuordnung', !bo() && !/Rueck:\n(?:      .*\n)*      business_object/.test(S.quellText), S.quellText);
 

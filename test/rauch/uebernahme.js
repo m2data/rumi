@@ -6,7 +6,7 @@
    Tabellen mit business_object; die übrigen übernimmt „Quelltabellen als
    Geschäftsobjekte übernehmen" unter ihrem Tabellennamen. Dazu Domain als
    Liste in Modell, Oberfläche und Pflege. */
-const {bootApp, makeT} = require('./start');
+const {bootApp, makeT, letzteMeldung} = require('./start');
 
 (async ()=>{
 const {S, api, document, dispatch} = await bootApp();
@@ -142,8 +142,8 @@ const vorherGO = S.yamlText, vorherTab = S.quellText;
 await fuettern('quellInput', 'tabellen.yaml', TAB);
 {
   t('die Rückmeldung zählt; Beziehungen auf Tabellen ohne Angabe sind ohne Ziel',
-    /Übernahme: 1 angelegt, 1 aktualisiert, 0 unverändert, 2 Beziehung\(en\) ohne Ziel$/.test($('toast').textContent),
-    $('toast').textContent);
+    /Übernahme: 1 angelegt, 1 aktualisiert, 0 unverändert, 2 Beziehung\(en\) ohne Ziel$/.test(letzteMeldung(document)),
+    letzteMeldung(document));
   const A = S.model.objects.Auftrag;
   t('Auftrag ist angelegt', !!A);
   t('mit der Domäne der Tabelle', A.domains.join(',') === 'Vertrieb');
@@ -242,7 +242,7 @@ console.log('== Quelltabellen als Geschäftsobjekte übernehmen ==');
   const vorher = S.yamlText, auftrag = block('Auftrag'), kunde = block('Kunde');
   klick(b);
   t('Rückmeldung: Lager und Regal angelegt, Produkt ergänzt',
-    /^Übernahme: 2 angelegt, 1 aktualisiert, 0 unverändert$/.test($('toast').textContent), $('toast').textContent);
+    /^Übernahme: 2 angelegt, 1 aktualisiert, 0 unverändert$/.test(letzteMeldung(document)), letzteMeldung(document));
   const L = S.model.objects.Lager, R = S.model.objects.Regal, P = S.model.objects.Produkt;
   t('Lager unter dem Tabellennamen ohne System, voll übernommen',
     L && L.domains.join(',') === 'Logistik' && L.desc === 'Ein Lager.\n--->aus Webshop.Lager kopiert'

@@ -1173,11 +1173,11 @@ menu.querySelectorAll('button').forEach(b=> b.onclick = ()=>{
   if(a === 'projektSpeichern') projektSpeichern();
   if(a === 'saveGO'){
     download(goDateiText(), dateiName('', '.yaml'), 'text/yaml');
-    toast('Geschäftsobjekte gespeichert');
+    toast('Geschäftsobjekte gespeichert', BIS_OK);
   }
   if(a === 'uebersicht'){
     download(hierDateiText(), uebersichtName(), 'text/yaml');
-    toast('Hierarchiebeschreibung gespeichert');
+    toast('Hierarchiebeschreibung gespeichert', BIS_OK);
   }
   if(a === 'layout') download(JSON.stringify(layoutFile(), null, 2), dateiName('_pos', '.json'), 'application/json');
   // Quelltabellen: zwei eigene Dateien, wie Modell und Hierarchiebeschreibung
@@ -1186,13 +1186,13 @@ menu.querySelectorAll('button').forEach(b=> b.onclick = ()=>{
   if(a === 'loadQuellDiagramme') $('quellDiagInput').click();
   if(a === 'saveQuellen'){
     download(quellDateiText(), dateiName('_quellen', '.yaml'), 'text/yaml');
-    toast('Quelltabellen gespeichert');
+    toast('Quelltabellen gespeichert', BIS_OK);
   }
   if(a === 'uebernehmen') uebernahmeAusfuehren('mitGo');
   if(a === 'uebernehmenOhneGo') uebernahmeAusfuehren('ohneGo');
   if(a === 'saveQuellDiagramme'){
     download(quellDiagrammeYaml(), dateiName('_quellhier', '.yaml'), 'text/yaml');
-    toast('Quelltabellen-Diagramme gespeichert');
+    toast('Quelltabellen-Diagramme gespeichert', BIS_OK);
   }
   if(a === 'saveHtml') speichernInDatei();
   // Diagramm exportieren
@@ -1301,13 +1301,14 @@ function quellDiagrammeYaml(){
   });
 }
 
-/* Meldungen unten im Bild. Eine längere (ms über der Vorgabe: Laden,
-   Speichern, Ablehnung mit Begründung) bleibt stehen, bis sie mit OK
-   bestätigt ist — sonst ginge sie unter, sobald die nächste kommt. Sie
-   stapeln sich, die neueste unten. Kurze Quittungen verschwinden von selbst
-   und ersetzen einander. Der Timer sucht seine Zeile über die Kennung: nach
-   standAlsHtml sind es neue Knoten. */
+/* Meldungen unten im Bild. Jede Meldung eines Lade- oder Speichervorgangs
+   (BIS_OK), Erfolg wie Fehler, bleibt stehen, bis sie mit OK bestätigt ist —
+   sonst ginge sie unter, sobald die nächste kommt. Sie stapeln sich, die
+   neueste unten. Kurze Quittungen verschwinden von selbst und ersetzen
+   einander. Der Timer sucht seine Zeile über die Kennung: nach standAlsHtml
+   sind es neue Knoten. */
 const TOAST_KURZ = 1800;
+const BIS_OK = Infinity;
 function toast(msg, ms = TOAST_KURZ){
   const box = $('toast');
   const bleibt = ms > TOAST_KURZ;
@@ -1696,7 +1697,7 @@ function mergeGoText(baseText, deltaText){
 }
 function loadDelta(text){
   const merged = mergeGoText(S.yamlText, swEinlesen(text, 'go', S.model));
-  if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden'); return; }
+  if(!merged){ toast('Keine Geschäftsobjekte in der Datei gefunden', BIS_OK); return; }
   const alt = S.model;
   S.model = buildModel(merged.text);
   domaenenNachziehen(alt, S.model);
@@ -1706,7 +1707,7 @@ function loadDelta(text){
   // Kein resetHistory: die Verlaufsstände tragen den Modelltext mit, ein Delta
   // ist damit eine ganz normale Aktion — Strg+Z nimmt es wieder heraus.
   ansichtNeu();                          // vorhandene bleiben, neue werden platziert; persistiert in den Verlauf
-  toast(`Delta: ${merged.added} neu, ${merged.merged} zusammengeführt`);
+  toast(`Delta: ${merged.added} neu, ${merged.merged} zusammengeführt`, BIS_OK);
 }
 $('layoutInput').addEventListener('change', e=>{
   const f = e.target.files[0]; if(!f) return;
@@ -1717,9 +1718,9 @@ $('layoutInput').addEventListener('change', e=>{
       einstellungenAnwenden(!(obj && obj.zusatzfelder));
       syncLayoutMenu(); syncEinstMenu();
       ansichtNeu();
-      toast('Positionsinformationen übernommen');
+      toast('Positionsinformationen übernommen', BIS_OK);
     }
-    catch(_){ toast('Die JSON-Datei lässt sich nicht lesen'); }
+    catch(_){ toast('Die JSON-Datei lässt sich nicht lesen', BIS_OK); }
   });
   e.target.value = '';
 });
@@ -1729,14 +1730,14 @@ $('layoutInput').addEventListener('change', e=>{
    werden dabei verworfen. */
 function loadUebersicht(text){
   const fehler = diagrammDateiFehler(text);
-  if(fehler){ toast('Hierarchiebeschreibung nicht geladen: ' + fehler, 6000); return; }
+  if(fehler){ toast('Hierarchiebeschreibung nicht geladen: ' + fehler, BIS_OK); return; }
   text = swDiagrammeEinlesen(text, 'go');
   const H = S.bereiche.hierarchie = Object.assign(neuerBaum(), {outlineText: text});
   imBereich('hierarchie', parseOutline);
   writeStore();
   if(S.mode === 'hierarchie') setMode('hierarchie');
   const bad = H.outline.messages.filter(m => m.level !== 'info').length;
-  toast(bad ? `Hierarchiebeschreibung geladen · ${bad} Hinweise` : 'Hierarchiebeschreibung geladen');
+  toast(bad ? `Hierarchiebeschreibung geladen · ${bad} Hinweise` : 'Hierarchiebeschreibung geladen', BIS_OK);
 }
 
 $('uebersichtInput').addEventListener('change', e=>{
@@ -1764,7 +1765,7 @@ function ansichtNeu(opts){
 function loadQuellen(text, name){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
-  catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
+  catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message, BIS_OK); return; }
   text = swEinlesen(text, 'quelle', S.quellModell || null);
   const altTabellen = S.quellModell ? S.quellModell.objects : {};
   S.quellText = text;
@@ -1795,7 +1796,7 @@ function loadQuellen(text, name){
   const n = Object.keys(S.quellModell.objects).length;
   const bad = S.quellModell.messages.filter(m => m.level !== 'info').length;
   toast(n + ' Quelltabellen geladen' + (bad ? ` · ${bad} Hinweise` : '')
-    + (loeschen ? ` · ${waisen.length} gelöscht` : '') + ' · ' + uebernahmeText(u));
+    + (loeschen ? ` · ${waisen.length} gelöscht` : '') + ' · ' + uebernahmeText(u), BIS_OK);
 }
 
 const namenKurz = namen => namen.length > 8 ? namen.slice(0, 8).join(', ') + ` … und ${namen.length - 8} weitere` : namen.join(', ');
@@ -1857,9 +1858,9 @@ function mergeQuellText(baseText, deltaText){
 function loadQuellDelta(text){
   if(S.pflege){ toast('Erst das offene Bearbeiten-Formular speichern oder abbrechen'); return; }
   try{ buildModel(text, 'quelle'); }
-  catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message); return; }
+  catch(err){ toast('Quelltabellen nicht lesbar: ' + err.message, BIS_OK); return; }
   const m = mergeQuellText(quellTextAkt(), swEinlesen(text, 'quelle', S.quellModell));
-  if(!m){ toast('Keine Quelltabellen in der Datei gefunden'); return; }
+  if(!m){ toast('Keine Quelltabellen in der Datei gefunden', BIS_OK); return; }
   S.quellText = m.text;
   quellModellBauen();
   S.bereiche.quellen.outline = null;
@@ -1868,21 +1869,21 @@ function loadQuellDelta(text){
   else if(u.geaendert){ renderMessages(); syncLayoutMenu(); ansichtNeu({autoFit:false}); }
   else renderMessages();                 // der Abgleich hängt auch an den Tabellen allein
   writeStore();
-  toast(`Delta Quelltabellen: ${m.added} neu, ${m.merged} zusammengeführt · ` + uebernahmeText(u));
+  toast(`Delta Quelltabellen: ${m.added} neu, ${m.merged} zusammengeführt · ` + uebernahmeText(u), BIS_OK);
 }
 
 /* Die Diagramme der Quelltabellen aus einer Datei: ersetzt sie samt den je
    Diagramm gespeicherten Bearbeitungen, wie bei der Hierarchiebeschreibung. */
 function loadQuellDiagramme(text){
   const fehler = diagrammDateiFehler(text);
-  if(fehler){ toast('Quelltabellen-Diagramme nicht geladen: ' + fehler, 6000); return; }
+  if(fehler){ toast('Quelltabellen-Diagramme nicht geladen: ' + fehler, BIS_OK); return; }
   text = swDiagrammeEinlesen(text, 'quelle');
   S.bereiche.quellen = Object.assign(neuerBaum(), {outlineText: text});
   writeStore();
   if(S.mode === 'quellen') setMode('quellen');
   // Wie bei der Hierarchie: unbekannte Tabellen nennt die Meldung, statt still zu fehlen
   const bad = buildOutline(text, S.quellModell).messages.filter(m => m.level !== 'info').length;
-  toast(bad ? `Quelltabellen-Diagramme geladen · ${bad} Hinweise` : 'Quelltabellen-Diagramme geladen');
+  toast(bad ? `Quelltabellen-Diagramme geladen · ${bad} Hinweise` : 'Quelltabellen-Diagramme geladen', BIS_OK);
 }
 
 $('quellInput').addEventListener('change', e=>{
@@ -1960,9 +1961,9 @@ async function loadYaml(text, name, preset){
     resetHistory();                      // geladener Stand ist der Anfang des Verlaufs
     const bad = model.messages.filter(m => m.level !== 'info').length;
     toast(bad ? `${Object.keys(model.objects).length} Objekte geladen · ${bad} Hinweise`
-              : `${Object.keys(model.objects).length} Objekte geladen`);
+              : `${Object.keys(model.objects).length} Objekte geladen`, BIS_OK);
   }catch(err){
-    toast('Datei nicht lesbar: ' + err.message);
+    toast('Datei nicht lesbar: ' + err.message, BIS_OK);
   }
 }
 
@@ -1997,7 +1998,7 @@ function standAlsHtml(){
 function exportHTML(){
   download(standAlsHtml(), dateiName('', '.html'), 'text/html');
   gesichert = verlaufsStand();
-  toast('Eigenständige HTML-Datei gesichert');
+  toast('Eigenständige HTML-Datei gesichert', BIS_OK);
 }
 
 /* Der Name der gerade geöffneten Datei als Vorschlag im Dialog — nur so lässt
@@ -2025,7 +2026,7 @@ async function speichernInDatei(){
     const ausDatei = window.location && window.location.protocol === 'file:';
     toast(ausDatei
       ? 'Aus einer Datei geöffnet kann der Browser nicht zurückschreiben — es wird heruntergeladen'
-      : 'Dieser Browser kann nicht in eine Datei zurückschreiben — es wird heruntergeladen');
+      : 'Dieser Browser kann nicht in eine Datei zurückschreiben — es wird heruntergeladen', BIS_OK);
     exportHTML();
     return;
   }
@@ -2041,9 +2042,9 @@ async function speichernInDatei(){
     await schreiber.write(standAlsHtml());
     await schreiber.close();
     gesichert = verlaufsStand();
-    toast('Stand gespeichert: ' + datei.name);
+    toast('Stand gespeichert: ' + datei.name, BIS_OK);
   }catch(err){
-    toast('Speichern fehlgeschlagen: ' + err.message);
+    toast('Speichern fehlgeschlagen: ' + err.message, BIS_OK);
   }
 }
 
@@ -2095,9 +2096,9 @@ async function projektLaden(dateien, ordnerName){
     const mitPos = kand.filter(n => nachName.has(ohneEndung(n) + '_pos.json'));
     if(mitPos.length) kand = mitPos;
   }
-  if(!kand.length){ toast('Im Ordner liegt keine Geschäftsobjekt-Datei (Name.yaml) — nichts geladen', 6000); return false; }
+  if(!kand.length){ toast('Im Ordner liegt keine Geschäftsobjekt-Datei (Name.yaml) — nichts geladen', BIS_OK); return false; }
   if(kand.length > 1){
-    toast('Mehrere Geschäftsobjekt-Dateien im Ordner: ' + kand.join(', ') + ' — nichts geladen', 6000);
+    toast('Mehrere Geschäftsobjekt-Dateien im Ordner: ' + kand.join(', ') + ' — nichts geladen', BIS_OK);
     return false;
   }
   const goName = kand[0];
@@ -2116,11 +2117,11 @@ async function projektLaden(dateien, ordnerName){
   let pos = {};
   if(posText !== null){
     try{ pos = JSON.parse(posText); }
-    catch(_){ toast(b + '_pos.json lässt sich nicht lesen — nichts geladen', 6000); return false; }
+    catch(_){ toast(b + '_pos.json lässt sich nicht lesen — nichts geladen', BIS_OK); return false; }
   }
   for(const [n, t] of [[b + '_hier.yaml', hier], [b + '_quellhier.yaml', quellhier]]){
     const fehler = t !== null && t.trim() && diagrammDateiFehler(t);
-    if(fehler){ toast(n + ' nicht geladen: ' + fehler, 6000); return false; }
+    if(fehler){ toast(n + ' nicht geladen: ' + fehler, BIS_OK); return false; }
   }
   const q = Object.assign({}, pos.quelltabellen, {uebersichtText: quellhier || ''});
   if(typeof q.an !== 'boolean') q.an = quell !== null;
@@ -2132,7 +2133,7 @@ async function projektLaden(dateien, ordnerName){
     .filter(([t]) => t !== null).map(([, z]) => z);
   toast(`Projekt ${ordnerName || b}: ${Object.keys(S.model.objects).length} Objekte`
     + (dabei.length ? ' · ' + dabei.join(', ') : '')
-    + (abweichend ? ` · Geschäftsobjekte aus ${goName}, Modellname ${b}` : ''), abweichend ? 8000 : 4000);
+    + (abweichend ? ` · Geschäftsobjekte aus ${goName}, Modellname ${b}` : ''), BIS_OK);
   return true;
 }
 
@@ -2188,7 +2189,7 @@ async function projektSpeichern(){
     dateien.forEach(([n, t]) => download(t, n, n.endsWith('.json') ? 'application/json' : 'text/yaml'));
     gesichert = verlaufsStand();
     toast(dateien.length + ' Dateien heruntergeladen — dieser Browser kann nicht in den Ordner schreiben;'
-      + ' sie liegen im Download-Ordner und gehören von dort ins Projektverzeichnis', 8000);
+      + ' sie liegen im Download-Ordner und gehören von dort ins Projektverzeichnis', BIS_OK);
     return;
   }
   try{
@@ -2197,7 +2198,7 @@ async function projektSpeichern(){
       await schreiber.write(t);
       await schreiber.close();
     }
-  }catch(err){ toast('Speichern fehlgeschlagen: ' + err.message, 6000); return; }
+  }catch(err){ toast('Speichern fehlgeschlagen: ' + err.message, BIS_OK); return; }
   gesichert = verlaufsStand();
   if(!projekt || projekt.ordner !== ziel) projektSetzen(ziel, ziel.name);
   // Nach einem neuen Modellnamen liegen die alten Dateien noch daneben — und
@@ -2207,7 +2208,7 @@ async function projektSpeichern(){
   const fremd = goKandidaten(namen).filter(n => ohneEndung(n) !== S.modellName);
   toast(`${dateien.length} Dateien in ${ziel.name} gespeichert`
     + (fremd.length ? ` · im Ordner liegen noch ${fremd.join(', ')} — bitte entfernen, sonst ist das Laden nicht eindeutig` : ''),
-    fremd.length ? 8000 : TOAST_KURZ);
+    BIS_OK);
 }
 
 function projektSetzen(ordner, name){
