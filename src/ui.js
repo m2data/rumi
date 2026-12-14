@@ -62,6 +62,7 @@ const layoutFile = ()=> ({
   kantenzuege: S.routes,
   inhalt: S.content,
   ausgeblendet: [...S.hidden],
+  kantenAusgeblendet: [...S.kantenAus],
   pflegeAn: S.pflegeAn,
   zusatzfelder: S.zusatzAn,
   schreibweisen: S.schreibweisen,
@@ -74,11 +75,12 @@ const layoutFile = ()=> ({
     uebersichtText: S.bereiche.quellen.outlineText}, baumAblage(S.bereiche.quellen))
 });
 const baumAblage = B => ({anordnung: B.hierSaved, kantenzuege: B.hierRoutes, sichtbar: B.hierShown, text: B.hierText,
-  elemente: B.hierElemente});
+  elemente: B.hierElemente, kantenAusgeblendet: B.hierKantenAus});
 function baumUebernehmen(B, a){
   B.hierSaved = a.anordnung || {};
   B.hierRoutes = a.kantenzuege || {};
   B.hierShown = a.sichtbar || {};
+  B.hierKantenAus = a.kantenAusgeblendet && typeof a.kantenAusgeblendet === 'object' ? a.kantenAusgeblendet : {};
   B.hierText = a.text || {};
   // Ältere Dateien kennen nur den einen Satz der Komplettansicht: Diagramme ohne Elemente
   B.hierElemente = Object.fromEntries(Object.entries(a.elemente && typeof a.elemente === 'object' ? a.elemente : {})
@@ -99,6 +101,8 @@ function adoptLayoutFile(obj){
   if(obj.kantenzuege) S.routes = {1:obj.kantenzuege[1]||{}};
   if(obj.inhalt) S.content = {1:obj.inhalt[1]||{}};
   if(Array.isArray(obj.ausgeblendet)) S.hidden = new Set(obj.ausgeblendet);
+  // Ältere Dateien kennen keine ausgeblendeten Beziehungen: dann keine
+  S.kantenAus = new Set(Array.isArray(obj.kantenAusgeblendet) ? obj.kantenAusgeblendet : []);
   if(typeof obj.pflegeAn === 'boolean') S.pflegeAn = obj.pflegeAn;
   if(obj.zusatzfelder && typeof obj.zusatzfelder === 'object') S.zusatzAn = {
     objekt:   Array.isArray(obj.zusatzfelder.objekt)   ? obj.zusatzfelder.objekt.slice()   : [],
@@ -403,13 +407,29 @@ function setAllVisible(on){
    holen. „zu 1"-Nachbarn (Kardinalität auf der Nachbarseite ist nicht „viele")
    an den Anfang der Flussrichtung, „zu n" ans Ende — TB: 1 oben / n unten,
    BT umgekehrt, LR: 1 links / n rechts, RL umgekehrt. Nur noch nicht enthaltene
-   (versteckte) Objekte werden eingeblendet und platziert; vorhandene bleiben. */
-function addRelated(id){
+   (versteckte) Objekte werden eingeblendet und platziert; vorhandene bleiben.
+   Ohne wahl kommen alle Beziehungen des Objekts ins Bild, auch eigens
+   ausgeblendete. Mit wahl (Menge von edgeKey, „Beziehungen wählen …") nur die
+   gewählten samt ihren Objekten; nicht gewählte, die gerade zu sehen sind,
+   werden ausgeblendet — ihre Objekte bleiben. */
+function addRelated(id, wahl){
   const A = S.graph.byId.get(id);
   if(!A) return;
+  const gewaehlt = e => !wahl || wahl.has(edgeKey(e));
+  const ausVor = kantenAusSet();
+  let wieder = 0, weg = 0;
+  S.graph.edges.forEach(e=>{
+    if(e.kind !== 'rel' || (e.from !== id && e.to !== id)) return;
+    const aus = ausVor.has(edgeKey(e));
+    if(gewaehlt(e) && aus){ kanteSetzen(e, true); wieder++; }
+    // Nur Sichtbares ausblenden: sonst bliebe die Kante zu einem später
+    // hinzugeholten Objekt unsichtbar, ohne dass man es je so wollte
+    else if(!gewaehlt(e) && !aus && isVisible(e.from) && isVisible(e.to)){ kanteSetzen(e, false); weg++; }
+  });
   const neigh = new Map();
   S.graph.edges.forEach(e=>{
     if(e.from === e.to) return;                       // Selbstbezug übersprungen
+    if(e.kind === 'rel' && !gewaehlt(e)) return;
     let nb, card;
     if(e.from === id){ nb = e.to; card = e.toCard; }
     else if(e.to === id){ nb = e.from; card = e.fromCard; }
@@ -422,7 +442,17 @@ function addRelated(id){
   });
   const neu = [...neigh.values()].filter(v => v.node.hidden);
   const selbst = A.hidden;                                   // Objekt selbst noch nicht im Diagramm?
-  if(!neu.length && !selbst){ toast(neigh.size ? 'Alle Verknüpften sind bereits im Diagramm' : 'Keine verknüpften Objekte'); return; }
+  const anzahl = (n, eins, viele) => n + ' ' + (n === 1 ? eins : viele);
+  const kantenText = [wieder ? anzahl(wieder, 'Beziehung eingeblendet', 'Beziehungen eingeblendet') : '',
+                      weg ? anzahl(weg, 'Beziehung ausgeblendet', 'Beziehungen ausgeblendet') : ''].filter(Boolean);
+  if(!neu.length && !selbst){
+    if(kantenText.length){
+      S.selEdge = null;
+      draw(); renderDetails(); updateAlignBar(); persist();
+      toast(kantenText.join(', '));
+    } else toast(wahl ? 'Nichts geändert' : neigh.size ? 'Alle Verknüpften sind bereits im Diagramm' : 'Keine verknüpften Objekte');
+    return;
+  }
 
   const dir = (ALGOS[S.layout.algo] || ALGOS.hier).dir ? S.layout.dir : 'TB';
   const vertical = dir === 'TB' || dir === 'BT';
@@ -461,7 +491,7 @@ function addRelated(id){
   S.selEdge = null;
   draw(); renderObjectList(); renderDetails(); updateAlignBar(); persist();
   const total = neu.length + (selbst ? 1 : 0);
-  toast(total + (total === 1 ? ' Objekt hinzugefügt' : ' Objekte hinzugefügt'));
+  toast([anzahl(total, 'Objekt hinzugefügt', 'Objekte hinzugefügt')].concat(kantenText).join(', '));
 }
 
 function renderDetails(){
@@ -517,7 +547,8 @@ function renderDetails(){
        <dl class="kv"><dt>Name</dt><dd>${esc(o.name)}</dd></dl>
        ${pflegeErlaubt() ? `<button class="relbtn edit" data-edit="1" title="Name, Domain, Beschreibung, Schlüssel, Quellen, Attribute und Beziehungen dieses Objekts ändern">Bearbeiten</button>` : ''}
        ${pflegeErlaubt() && !tabelle ? `<button class="relbtn" data-attrdlg="1" title="Attribute aus mehreren Quellen zusammenführen, wieder trennen und umbenennen">Attribute zusammenführen …</button>` : ''}
-       <button class="relbtn" data-related="1" title="Alle über Beziehungen verknüpften Objekte einblenden und um dieses Objekt anordnen">Verknüpfte Objekte ins Diagramm holen</button>
+       <button class="relbtn" data-related="1" title="Alle über Beziehungen verknüpften Objekte und alle Beziehungen dieses Objekts einblenden">Verknüpfte Objekte ins Diagramm holen</button>
+       <button class="relbtn" data-bezdlg="1" title="Einzelne Beziehungen dieses Objekts samt ihrem Ziel ein- oder ausblenden">Beziehungen wählen …</button>
        ${tabelle ? `<dl class="kv"><dt>Tabelle</dt><dd>${esc(o.tabelle || o.name)}</dd></dl>
        <dl class="kv"><dt>Quellsystem</dt><dd>${o.system ? esc(o.system) : '—'}</dd></dl>
        <dl class="kv"><dt>Geschäftsobjekt</dt><dd>${o.bo ? esc(o.bo) : '—'}</dd></dl>` : ''}
@@ -559,6 +590,8 @@ function renderDetails(){
     b.addEventListener('click', ()=> selectEdgeByPair(b.dataset.edge)));
   box.querySelectorAll('[data-related]').forEach(b=>
     b.addEventListener('click', ()=> addRelated(n.id)));
+  box.querySelectorAll('[data-bezdlg]').forEach(b=>
+    b.addEventListener('click', ()=> beziehungsDialogAuf(n.id)));
   box.querySelectorAll('[data-attrdlg]').forEach(b=>
     b.addEventListener('click', ()=> attributDialogAuf(n.id)));
   box.querySelectorAll('[data-edit]').forEach(b=>
@@ -882,7 +915,7 @@ document.addEventListener('keydown', ev=>{
   // z. B. die Taste „f" ein Einpassen aus.
   if(ev.key === 'Escape' && !$('lizenzDlg').hidden){ lizenzZu(); return; }   // auch aus einem Feld heraus
   // Escape beendet den Löschmodus, auch vom Kästchen aus — nicht aus einem Textfeld
-  if(ev.key === 'Escape' && loeschWahl && $('zusatzDlg').hidden && $('attrDlg').hidden
+  if(ev.key === 'Escape' && loeschWahl && $('zusatzDlg').hidden && $('attrDlg').hidden && $('bezDlg').hidden
      && !(ev.target.matches && ev.target.matches('input:not(.ochk), textarea, select'))){
     loeschModus(false); closeMenus(); return;
   }
@@ -900,6 +933,7 @@ document.addEventListener('keydown', ev=>{
   if(ev.key === 'Escape'){
     if(!$('zusatzDlg').hidden){ zusatzZu(); return; }
     if(!$('attrDlg').hidden){ attributDialogZu(); return; }
+    if(!$('bezDlg').hidden){ beziehungsDialogZu(); return; }
     if(S.selEdge){ S.selEdge = null; draw(); }
     else if(S.sel.size) setSelection([]);
     closeMenus();
@@ -915,8 +949,19 @@ document.addEventListener('keydown', ev=>{
     if(moveSelection(dx * s, dy * s)) ev.preventDefault();
     return;
   }
-  // Entf blendet die markierten Objekte aus (Strg+Z holt sie zurück)
+  // Entf blendet die markierten Objekte aus (Strg+Z holt sie zurück) — oder
+  // die gewählte Beziehung; ihre Objekte bleiben im Diagramm
   if(ev.key === 'Delete'){
+    const kante = S.selEdge && S.graph.edges.find(x => x.id === S.selEdge);
+    if(kante){
+      if(kante.kind !== 'rel') return;       // Quelle/Domäne/GO hängen an ihrem Objekt
+      ev.preventDefault();
+      kanteSetzen(kante, false);
+      S.selEdge = null;
+      draw(); renderDetails(); syncLayoutMenu(); updateAlignBar(); persist();
+      toast('Beziehung ausgeblendet');
+      return;
+    }
     // Anhängsel (Quelle/Domäne) gehen mit ihrem Objekt, nicht allein
     const list = [...S.sel].map(id => S.graph.byId.get(id)).filter(n => n && !n.hidden && !n.eltern && !n.abgeleitet);
     if(!list.length) return;
@@ -1050,7 +1095,7 @@ function arrangeSelection(){
   // setzt sie wieder neben ihr Objekt
   const ids = samtAnhaengseln(markiert.map(n => n.id));
   const sel = [...ids].map(id => S.graph.byId.get(id));
-  const sub = S.graph.edges.filter(e => ids.has(e.from) && ids.has(e.to));
+  const sub = visEdges().filter(e => ids.has(e.from) && ids.has(e.to));
   const bbox = list=>{
     const x0 = Math.min(...list.map(n=>n.x)), y0 = Math.min(...list.map(n=>n.y));
     const x1 = Math.max(...list.map(n=>n.x+n.w)), y1 = Math.max(...list.map(n=>n.y+n.h));
@@ -1214,7 +1259,8 @@ function ctxMenuOeffnen(n, x, y){
   const weg = loeschbar();                  // auch Ausgeblendetes, in der Liste wählbar
   m.innerHTML =
     (list.length ? `<button data-ctx="hide">${list.length > 1 ? list.length + ' Objekte ausblenden' : 'Ausblenden'}</button>` : '')
-    + (einzeln && !n.hidden ? `<button data-ctx="related">Verknüpfte Objekte ins Diagramm holen</button>` : '')
+    + (einzeln && !n.hidden ? `<button data-ctx="related">Verknüpfte Objekte ins Diagramm holen</button>`
+        + `<button data-ctx="bezdlg">Beziehungen wählen …</button>` : '')
     + (einzeln && pflegeErlaubt()
         ? `<button data-ctx="edit">Bearbeiten …</button>`
           + (S.mode !== 'quellen' ? `<button data-ctx="attrdlg">Attribute zusammenführen …</button>` : '')
@@ -1234,6 +1280,7 @@ function ctxMenuOeffnen(n, x, y){
       toast(list.length + (list.length === 1 ? ' Objekt ausgeblendet' : ' Objekte ausgeblendet'));
     }
     if(a === 'related') addRelated(n.id);
+    if(a === 'bezdlg') beziehungsDialogAuf(n.id);
     if(a === 'edit') pflegeStart(n.id);
     if(a === 'attrdlg') attributDialogAuf(n.id);
     if(a === 'export'){
@@ -1935,6 +1982,7 @@ async function loadYaml(text, name, preset){
     S.routes = {1:{}};
     S.content = {1:{}};
     S.hidden = new Set();
+    S.kantenAus = new Set();
     S.lizenzAn = true;
     // Übersicht und Quelltabellen-Diagramme zum neuen Modell neu prüfen
     S.bereiche = {hierarchie: neuerBaum(), quellen: neuerBaum()};

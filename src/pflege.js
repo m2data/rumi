@@ -467,6 +467,9 @@ function pfIdsUmbenennen(altId, neuId){
   };
   if(komplett) S.routes[1] = routen(S.routes[1]);
   Object.keys(S.hierRoutes).forEach(k => { S.hierRoutes[k] = routen(S.hierRoutes[k]); });
+  // Ausgeblendete Beziehungen hängen am selben Kantenschlüssel
+  if(komplett) S.kantenAus = new Set([...S.kantenAus].map(schluessel));
+  Object.keys(S.hierKantenAus).forEach(k => { S.hierKantenAus[k] = (S.hierKantenAus[k] || []).map(schluessel); });
 }
 
 /* ---------- Den neuen Modelltext übernehmen ---------- */
@@ -913,6 +916,10 @@ function pflegeObjektWeg(namen){
   // schreibt sie in die Übersicht, das Gelöschte stünde dann wieder dort
   const weg = new Set(namen.map(n => 'o:' + n));
   Object.keys(S.hierShown).forEach(k=>{ S.hierShown[k] = (S.hierShown[k] || []).filter(id => !weg.has(id)); });
+  // Ebenso ihre ausgeblendeten Beziehungen — ein gleichnamiges neues Objekt erbte sie sonst
+  const bleibt = key => !weg.has(key.slice(0, key.indexOf('›'))) && !weg.has(key.slice(key.indexOf('›') + 1).replace(/#\d+$/, ''));
+  if(S.mode !== 'quellen') S.kantenAus = new Set([...S.kantenAus].filter(bleibt));
+  Object.keys(S.hierKantenAus).forEach(k=>{ S.hierKantenAus[k] = (S.hierKantenAus[k] || []).filter(bleibt); });
   const inListe = $('pane-objects').classList.contains('active');
   pfUebernehmen(text, null, namen.length === 1 ? `„${namen[0]}" gelöscht` : `${namen.length} Objekte gelöscht`);
   if(inListe) setSidePane('objects');        // der Neuaufbau stellt „Beschreibung" vor

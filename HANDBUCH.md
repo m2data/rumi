@@ -170,8 +170,18 @@ In jeder Beziehungszeile führen zwei Schaltflächen weiter:
 **„Verknüpfte Objekte ins Diagramm holen"** blendet alle über Beziehungen
 verbundenen Objekte ein und legt sie um das gewählte herum: Nachbarn, zu denen
 „eins" führt, an den Anfang der Flussrichtung, „viele"-Nachbarn ans Ende.
-Bereits sichtbare Objekte bleiben, wo sie sind. So baut man sich Schritt für
-Schritt einen Ausschnitt auf, statt mit allen Objekten anzufangen.
+Bereits sichtbare Objekte bleiben, wo sie sind. Eigens ausgeblendete
+Beziehungen des Objekts kommen dabei ebenfalls zurück. So baut man sich Schritt
+für Schritt einen Ausschnitt auf, statt mit allen Objekten anzufangen.
+
+**„Beziehungen wählen …"** öffnet eine Liste aller Beziehungen des Objekts,
+ausgehende (→) und eingehende (←), je Zeile mit **Beziehungsname**,
+**Geschäftsobjekt** am anderen Ende und Kardinalität. Ein Häkchen heißt: im
+Diagramm zu sehen. Steht das Objekt am anderen Ende noch nicht im Diagramm, ist
+die Zeile **ausgegraut** („nicht im Diagramm"); ein Häkchen holt es dazu und legt
+es wie oben um das gewählte Objekt. Ein entferntes Häkchen blendet nur die
+Beziehung aus, das Objekt am anderen Ende bleibt. „Übernehmen" wendet alles in
+einem Schritt an (Strg+Z nimmt ihn zurück).
 
 Ist ein **Quellenkasten** gewählt, zeigt der Reiter, welche Objekte die
 Quelle versorgt; bei einem **Domänenkasten** alle Objekte der Domäne. Sind **mehrere Objekte** gewählt, zeigt er die Liste der Auswahl.
@@ -182,6 +192,27 @@ Ist **genau ein** Objekt gewählt, hebt das Diagramm dieses Objekt samt seinen
 direkten Nachbarn hervor und blendet alles Übrige ab. Bei einer gewählten
 **Kante** bleiben nur deren beide Enden hell. Eine Mehrfachauswahl tut das
 nicht — sie dient dem Ordnen, nicht dem Erkunden.
+
+### Diagramm gezielt gestalten
+
+Ein Diagramm muss nicht alles zeigen, was das Modell hergibt. Was hineinkommt
+und was draußen bleibt, lässt sich auf mehreren Wegen steuern — jeder davon
+ist mit Strg+Z rückgängig zu machen und wird mit der Anordnung gespeichert:
+
+| Was | Wie |
+| --- | --- |
+| Objekt ausblenden | Objekt wählen und **Entf**, Häkchen in der Objektliste entfernen oder Kontextmenü „Ausblenden" |
+| Objekt einblenden | Häkchen in der Objektliste setzen (bei einer Suche auch ausgeblendete Treffer) |
+| **Beziehung ausblenden** | Kante im Diagramm anklicken (oder in den Details „Kante") und **Entf** — beide Objekte bleiben stehen |
+| Alle Nachbarn holen | „Verknüpfte Objekte ins Diagramm holen" (Details, Kontextmenü): alle verbundenen Objekte und alle Beziehungen des Objekts |
+| **Beziehungen einzeln wählen** | „Beziehungen wählen …" (Details, Kontextmenü): Liste mit Beziehungsname und Geschäftsobjekt, Ziele außerhalb des Diagramms ausgegraut |
+| Quelle, Domäne, Geschäftsobjekt als eigener Kasten | Einstellungen, siehe Kapitel 3 |
+| Was im Kasten steht | Inhalt-Menü, siehe Kapitel 10 |
+| Linienführung | Kanten von Hand, siehe Kapitel 9 |
+
+In der Ansicht „Geschäftsobjekte" gilt das für das eine Gesamtdiagramm, in der
+GO-Hierarchie und bei den Quelltabellen **je Diagramm** (Kapitel 11): eine dort
+ausgeblendete Beziehung fehlt nur in diesem Diagramm.
 
 ## 5. Suchen
 
@@ -227,7 +258,9 @@ Kanten, die die Auswahlgrenze überschreiten, werden gelöst und neu gezogen;
 von Hand bearbeitete Kanten bleiben unangetastet.
 
 Die **Pfeiltasten** verschieben die Auswahl fein (4 Punkte), mit **Umschalt**
-um ein Rasterfeld (24 Punkte). **Entf** blendet die Auswahl aus.
+um ein Rasterfeld (24 Punkte). **Entf** blendet die Auswahl aus — ist eine
+Kante gewählt, nur diese Beziehung (siehe „Diagramm gezielt gestalten" in
+Kapitel 4).
 
 **Ausrichten und verteilen**
 
@@ -365,7 +398,8 @@ angehakt sind die Objekte, die *dieses* Diagramm zeigt. Häkchen setzen holt ein
 Objekt hinzu, Häkchen entfernen nimmt es aus dem Diagramm (nicht aus dem
 Modell). Neu hinzugekommene Kästen werden unter die schon platzierten gesetzt,
 damit die bestehende Anordnung liegen bleibt. Auch „Verknüpfte Objekte ins
-Diagramm holen" (Reiter Details) arbeitet hier je Diagramm.
+Diagramm holen" und „Beziehungen wählen …" (Reiter Details) arbeiten hier je
+Diagramm; eine mit Entf ausgeblendete Beziehung fehlt nur in diesem Diagramm.
 
 Anordnen, Kanten umlenken und die Suche funktionieren wie in der
 Ansicht „Geschäftsobjekte". Das Inhalt-Menü und die Elemente aus Kapitel 3 gelten hier
@@ -646,7 +680,7 @@ unverändert.
 | Strg+A | alle sichtbaren Objekte wählen |
 | Pfeiltasten | Auswahl fein verschieben |
 | Umschalt+Pfeiltasten | Auswahl um ein Rasterfeld verschieben |
-| `Entf` | Auswahl ausblenden |
+| `Entf` | Auswahl ausblenden; bei gewählter Kante nur diese Beziehung |
 | Strg+Z | rückgängig |
 | Strg+Y, Strg+Umschalt+Z | wiederherstellen |
 | `Esc` | Dialog schließen, Kante abwählen, Auswahl aufheben, Menüs zu |
@@ -671,6 +705,11 @@ zielt auf ein Objekt, das es im Diagramm nicht gibt.
 **Objekte sind verschwunden.** Vermutlich mit `Entf` ausgeblendet: im Reiter
 Objekte das Häkchen wieder setzen oder `Anzeigen: alle` wählen. Strg+Z geht
 auch.
+
+**Eine Beziehung fehlt, obwohl beide Objekte zu sehen sind.** Sie wurde mit
+`Entf` ausgeblendet. Eines der beiden Objekte wählen und „Beziehungen wählen …"
+öffnen: dort das Häkchen wieder setzen — oder „Verknüpfte Objekte ins Diagramm
+holen", das alle Beziehungen des Objekts zurückbringt.
 
 **Kanten springen beim Verschieben.** Das ist gewollt: Kanten über die
 Auswahlgrenze werden neu gezogen. Wer einen Zug behalten will, fasst ihn einmal
@@ -1244,12 +1283,13 @@ Sie enthält:
 | `inhalt` | was in den Kästen steht |
 | `elemente` | ob in der Ansicht „Geschäftsobjekte" Quelle, Quelltabelle und Domäne als eigene Elemente stehen (die Diagramme tragen ihre unter `hierarchie` bzw. `quelltabellen`; ältere Dateien mit nur diesem Eintrag geben ihn an die Ansicht „Geschäftsobjekte") |
 | `ausgeblendet` | die derzeit nicht gezeigten Objekte |
+| `kantenAusgeblendet` | eigens ausgeblendete Beziehungen der Ansicht „Geschäftsobjekte" (`Von›Nach#Nr`); fehlt der Eintrag (ältere Datei), sind alle zu sehen |
 | `pflegeAn` | ob „Geschäftsobjekte bearbeiten" eingeschaltet ist |
 | `zusatzfelder` | die unter „Zusatzattribute …" zur Pflege gewählten Felder, je `objekt` und `attribut` |
 | `schreibweisen` | „Schreibweisen …": `unterscheiden` (Groß/Klein beim Abgleich), `quelle` und `go` je `""`, `klein`, `gross` oder `wort` |
 | `uebersichtText` | die Hierarchiebeschreibung |
-| `hierarchie` | je Diagramm: Anordnung, Kantenzüge, sichtbare Objekte, Text, eigene Elemente |
-| `quelltabellen` | Schalter „Quelltabellen verwenden" (`an`) und „… bearbeiten" (`pflegeAn`), die Diagramm-YAML (`uebersichtText`) und je Diagramm Anordnung, Kantenzüge, sichtbare Tabellen, Text, eigene Elemente. Fehlt der Eintrag (ältere Datei), gelten die Vorgaben. |
+| `hierarchie` | je Diagramm: Anordnung, Kantenzüge, sichtbare Objekte, ausgeblendete Beziehungen, Text, eigene Elemente |
+| `quelltabellen` | Schalter „Quelltabellen verwenden" (`an`) und „… bearbeiten" (`pflegeAn`), die Diagramm-YAML (`uebersichtText`) und je Diagramm Anordnung, Kantenzüge, sichtbare Tabellen, ausgeblendete Beziehungen, Text, eigene Elemente. Fehlt der Eintrag (ältere Datei), gelten die Vorgaben. |
 
 Der HTML-Export („Stand als HTML sichern") trägt dieselben Angaben zusammen mit
 dem Modell in einer Datei — für die Weitergabe ist er der bequemere Weg. Er

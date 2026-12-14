@@ -296,7 +296,7 @@ Projektstruktur:
     src/        Quellen: index.html (Gerüst), style.css/svg.css und die
                 JS-Module (yaml, model, layout, render, app, route, edit,
                 interaktion, hierarchie, pflege, uebernahme, schreibweise,
-                attributdialog, ui)
+                attributdialog, beziehungsdialog, ui)
     build.js    fügt src/ + models/ zur einzelnen dist-Datei zusammen
     dist/       geschaeftsobjekt-explorer.html (die Datei zum Weitergeben)
     models/     Beispiel-YAML (Geschäftsobjekte, Hierarchie, Quelltabellen)

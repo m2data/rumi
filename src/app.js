@@ -13,6 +13,7 @@ const S = {
   content:{1:{}},
   elementeKomplett:{},      // Einstellung der Komplettansicht: Quelle/Quelltabelle/Domäne als eigener Kasten (S.elemente)
   hidden:new Set(),
+  kantenAus:new Set(),      // ausgeblendete Beziehungen der Komplettansicht (edgeKey)
   selEdge:null, exporting:false,
   sel:new Set(),
   layout:{algo:'hier', dir:'TB', labels:true},
@@ -51,6 +52,7 @@ function neuerBaum(){
     hierShown:{},           // je Diagramm: sichtbare Objekte [id,…] (überschreibt die YAML-Liste)
     hierText:{},            // je Diagramm: Beschreibung (Markdown), überschreibt die YAML-Vorlage
     hierElemente:{},        // je Diagramm: Quelle/Quelltabelle/Domäne/GO als eigener Kasten (S.elemente)
+    hierKantenAus:{},       // je Diagramm: ausgeblendete Beziehungen [edgeKey,…]
     hierEditing:false       // Beschreibung gerade im Bearbeiten-Modus?
   };
 }
@@ -118,7 +120,25 @@ function initSvg(){
 
 const isVisible = id => { const n = S.graph.byId.get(id); return n && !n.hidden; };
 const visNodes = ()=> S.graph.nodes.filter(n => !n.hidden);
-const visEdges = ()=> S.graph.edges.filter(e => isVisible(e.from) && isVisible(e.to));
+/* Ausgeblendete Beziehungen: in der Komplettansicht eine Menge, im Baum je
+   Diagramm. Eine Kante ist sichtbar, wenn beide Enden es sind und sie nicht
+   eigens ausgeblendet wurde. */
+const kantenAusSet = ()=> S.mode === 'komplett' ? S.kantenAus : new Set(S.hierKantenAus[S.hierSel] || []);
+const visEdges = ()=>{
+  const aus = kantenAusSet();
+  return S.graph.edges.filter(e => isVisible(e.from) && isVisible(e.to) && !aus.has(edgeKey(e)));
+};
+/* Eine Beziehung ein- oder ausblenden — nur den Zustand, gezeichnet wird danach */
+function kanteSetzen(e, an){
+  const key = edgeKey(e);
+  if(S.mode === 'komplett'){ if(an) S.kantenAus.delete(key); else S.kantenAus.add(key); return; }
+  if(!S.hierSel) return;
+  const s = kantenAusSet();
+  if(an) s.delete(key); else s.add(key);
+  const neu = Object.assign({}, S.hierKantenAus);
+  if(s.size) neu[S.hierSel] = [...s]; else delete neu[S.hierSel];
+  S.hierKantenAus = neu;
+}
 // Wer ein Objekt bewegt, bewegt seine Anhängsel (Quelle/Domäne) mit
 const samtAnhaengseln = ids => {
   const s = new Set(ids);

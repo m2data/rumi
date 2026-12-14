@@ -297,6 +297,21 @@
   </div>
 </div>
 
+<!-- Beziehungen wählen: welche Beziehungen eines Objekts das Diagramm zeigt;
+     der Inhalt entsteht beim Öffnen (beziehungsdialog.js). -->
+<div class="modal" id="bezDlg" hidden>
+  <div class="modal-box ad-box" role="dialog" aria-modal="true" aria-labelledby="bezDlgTitel">
+    <h2 id="bezDlgTitel">Beziehungen wählen</h2>
+    <div id="bezDlgListe"></div>
+    <div class="modal-tools">
+      <button class="hd-btn bd-alle" id="bezAlle">Alle</button>
+      <button class="hd-btn" id="bezKeine">Keine</button>
+      <button class="hd-btn ok" id="bezOk">Übernehmen</button>
+      <button class="hd-btn" id="bezAbbruch">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
 <input type="file" id="fileInput" accept=".yaml,.yml,.txt" hidden>
 <input type="file" id="deltaInput" accept=".yaml,.yml,.txt" hidden>
 <input type="file" id="layoutInput" accept=".json" hidden>

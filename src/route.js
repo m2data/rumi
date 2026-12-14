@@ -132,9 +132,10 @@ function rerouteEdges(list){
   const ortho = S.layout.algo === 'ortho';
   const byId = S.graph.byId;
   const rects = visNodes();
+  const vis = new Set(visEdges());              // ausgeblendete Beziehungen bleiben liegen
   const cand = list.filter(e=>{
     const A = byId.get(e.from), B = byId.get(e.to);
-    return A && B && A !== B && !A.hidden && !B.hidden;
+    return A && B && A !== B && vis.has(e);
   });
   if(!cand.length) return 0;
 
